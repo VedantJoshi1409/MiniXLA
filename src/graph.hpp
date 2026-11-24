@@ -2,6 +2,7 @@
 
 #include <minixla/minixla.hpp>
 #include <span>
+#include <functional>
 #include <utility>
 
 namespace minixla::detail {
@@ -11,7 +12,11 @@ const Tensor& bindInput(const Bindings& inputs, const std::string& name, TensorS
 struct GraphKey {};
 using Specs = std::vector<TensorSpec>;
 
+using Tensors = std::vector<Tensor>;
+using Arguments = std::vector<std::reference_wrapper<const Tensor>>;
+
 struct Operation {
+    virtual Tensors evaluate(const Arguments& args, const Bindings& inputs) const = 0;
     virtual ~Operation() = default;
     virtual Specs infer(std::span<const TensorSpec> inputs) const = 0;
 };
@@ -21,10 +26,12 @@ struct Input final : Operation {
     TensorSpec spec;
 
     Input(std::string name, TensorSpec spec) : name{std::move(name)}, spec{spec} {}
+    Tensors evaluate(const Arguments& args, const Bindings& inputs) const override;
     Specs infer(std::span<const TensorSpec> inputs) const override;
 };
 
 struct Add final : Operation {
+    Tensors evaluate(const Arguments& args, const Bindings& inputs) const override;
     Specs infer(std::span<const TensorSpec> inputs) const override;
 };
 

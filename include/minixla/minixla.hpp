@@ -69,4 +69,9 @@ public:
     void verify(const Graph& graph) const;
 };
 
+class ReferenceInterpreter {
+public:
+    Results evaluate(const Graph& graph, const Bindings& inputs) const;
+};
+
 } // namespace minixla
