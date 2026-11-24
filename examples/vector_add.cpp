@@ -1,6 +1,10 @@
 #include <minixla/minixla.hpp>
 
 int main() {
-    const minixla::Bindings inputs{{"x", {1, 2, 3}}, {"y", {4, 5, 6}}};
-    return inputs.size() == 2 ? 0 : 1;
+    minixla::GraphBuilder builder;
+    const auto x = builder.input("x", {3});
+    const auto y = builder.input("y", {3});
+    const auto sum = builder.add(x, y);
+    const auto graph = builder.build({{"sum", sum}});
+    minixla::GraphVerifier{}.verify(graph);
 }

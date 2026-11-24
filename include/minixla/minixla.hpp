@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -18,7 +19,54 @@ using Bindings = std::map<std::string, Tensor>;
 using Results = std::map<std::string, Tensor>;
 
 namespace detail {
-const Tensor& bindInput(const Bindings& inputs, const std::string& name, TensorSpec spec);
+struct GraphData;
+struct GraphKey;
+struct ValueId {
+    std::size_t producer;
+    std::size_t resultIndex = 0;
+};
 }
+
+class Value {
+    friend class GraphBuilder;
+    // only the tiny identity token is shared, never the nodes
+    std::shared_ptr<const detail::GraphKey> key;
+    detail::ValueId id;
+
+    Value(const std::shared_ptr<const detail::GraphKey>& key, detail::ValueId id)
+        : key{key}, id{id} {}
+};
+
+using NamedValues = std::map<std::string, Value>;
+
+class Graph {
+    friend class GraphBuilder;
+    friend class GraphVerifier;
+    friend class ReferenceInterpreter;
+    friend class Lowerer;
+    std::unique_ptr<const detail::GraphData> data;
+    explicit Graph(std::unique_ptr<detail::GraphData> data);
+public:
+    ~Graph();
+    Graph(Graph&&) noexcept;
+    Graph& operator=(Graph&&) noexcept;
+};
+
+class GraphBuilder {
+    std::unique_ptr<detail::GraphData> data;
+    std::shared_ptr<const detail::GraphKey> key;
+    detail::ValueId resolve(const Value& value) const;
+public:
+    GraphBuilder();
+    ~GraphBuilder();
+    Value input(std::string name, TensorSpec spec);
+    Value add(const Value& x, const Value& y);
+    Graph build(const NamedValues& outputs);
+};
+
+class GraphVerifier {
+public:
+    void verify(const Graph& graph) const;
+};
 
 } // namespace minixla
