@@ -74,4 +74,23 @@ public:
     Results evaluate(const Graph& graph, const Bindings& inputs) const;
 };
 
+namespace detail { struct LoopIR; }
+struct InstructionVisitor;
+
+class Program {
+    friend class Compiler;
+    std::unique_ptr<const detail::LoopIR> code;
+    explicit Program(detail::LoopIR ir);
+public:
+    ~Program();
+    Program(Program&&) noexcept;
+    Program& operator=(Program&&) noexcept;
+    void accept(InstructionVisitor& visitor) const;
+};
+
+class Compiler {
+public:
+    Program compile(const Graph& graph) const;
+};
+
 } // namespace minixla

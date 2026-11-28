@@ -1,0 +1,87 @@
+#pragma once
+
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace minixla {
+
+using BufferId = std::size_t;
+using LocalId = std::size_t;
+
+struct BufferDecl {
+    BufferId id;
+    std::size_t length;
+    std::optional<std::string> inputName;
+};
+
+struct ForLoop;
+struct Load;
+struct BinaryOp;
+struct Store;
+
+struct InstructionVisitor {
+    virtual ~InstructionVisitor() = default;
+    virtual void visit(const BufferDecl&) = 0;
+    virtual void visit(const ForLoop&) = 0;
+    virtual void visit(const Load&) = 0;
+    virtual void visit(const BinaryOp&) = 0;
+    virtual void visit(const Store&) = 0;
+};
+
+struct Instruction {
+    virtual ~Instruction() = default;
+    virtual void accept(InstructionVisitor& visitor) const = 0;
+};
+
+class Block {
+    std::vector<std::unique_ptr<const Instruction>> steps;
+public:
+    void emit(std::unique_ptr<const Instruction> step);
+    void walk(InstructionVisitor& visitor) const;
+};
+
+struct ForLoop final : Instruction {
+    LocalId index;
+    std::size_t end;
+    Block body;
+
+    // fixed bounds for now, starting at zero with unit stride
+    ForLoop(LocalId index, std::size_t end, Block body)
+        : index{index}, end{end}, body{std::move(body)} {}
+    void accept(InstructionVisitor& visitor) const override { visitor.visit(*this); }
+};
+
+struct Load final : Instruction {
+    BufferId source;
+    LocalId offset, result;
+
+    Load(BufferId source, LocalId offset, LocalId result)
+        : source{source}, offset{offset}, result{result} {}
+    void accept(InstructionVisitor& visitor) const override { visitor.visit(*this); }
+};
+
+enum class ArithmeticOp { Add };
+
+struct BinaryOp final : Instruction {
+    ArithmeticOp op;
+    LocalId lhs, rhs, result;
+
+    BinaryOp(ArithmeticOp op, LocalId lhs, LocalId rhs, LocalId result)
+        : op{op}, lhs{lhs}, rhs{rhs}, result{result} {}
+    void accept(InstructionVisitor& visitor) const override { visitor.visit(*this); }
+};
+
+struct Store final : Instruction {
+    BufferId target;
+    LocalId offset, value;
+
+    Store(BufferId target, LocalId offset, LocalId value)
+        : target{target}, offset{offset}, value{value} {}
+    void accept(InstructionVisitor& visitor) const override { visitor.visit(*this); }
+};
+
+} // namespace minixla

@@ -11,5 +11,6 @@ int main() {
     const minixla::Bindings inputs{{"x", {1, 2, 3}}, {"y", {4, 5, 6}}};
     const minixla::Tensor expected{5, 7, 9};
     const auto reference = minixla::ReferenceInterpreter{}.evaluate(graph, inputs);
+    const auto program = minixla::Compiler{}.compile(graph);
     return reference.at("sum") == expected ? 0 : 1;
 }

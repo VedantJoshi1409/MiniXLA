@@ -1,0 +1,119 @@
+#include "graph.hpp"
+#include <stdexcept>
+
+namespace minixla {
+
+void Block::emit(std::unique_ptr<const Instruction> step) {
+    if (!step) throw std::invalid_argument("empty instruction");
+    steps.push_back(std::move(step));
+}
+
+void Block::walk(InstructionVisitor& visitor) const {
+    for (const auto& step : steps) step->accept(visitor);
+}
+
+namespace detail {
+
+void LoopIR::accept(InstructionVisitor& visitor) const {
+    for (const auto& buffer : buffers) visitor.visit(buffer);
+    root.walk(visitor);
+}
+
+void LoopIR::validate() const {
+    if (outputs.empty()) throw std::logic_error("missing output buffer");
+    for (const auto& [name, id] : outputs) {
+        if (id >= buffers.size()) throw std::logic_error("invalid buffer for " + name);
+    }
+}
+
+BufferId LoweringContext::declareBuffer(TensorSpec spec) {
+    const auto id = ir.buffers.size();
+    ir.buffers.push_back({id, spec.length, std::nullopt});
+    return id;
+}
+
+void LoweringContext::bindInput(BufferId id, const std::string& name) {
+    ir.buffers.at(id).inputName = name;
+}
+
+void LoweringContext::bindOutput(const std::string& name, BufferId id) {
+    ir.outputs.emplace(name, id);
+}
+
+std::size_t LoweringContext::length(BufferId id) const {
+    return ir.buffers.at(id).length;
+}
+
+LocalId LoweringContext::local() {
+    return ir.localCount++;
+}
+
+void LoweringContext::emit(std::unique_ptr<const Instruction> step) {
+    ir.root.emit(std::move(step));
+}
+
+LoopIR LoweringContext::finish() {
+    ir.validate();
+    return std::move(ir);
+}
+
+void Input::lower(const Buffers&, const Buffers& out, LoweringContext& ctx) const {
+    // record the name now, bind the actual vector at run time
+    ctx.bindInput(out.at(0), name);
+}
+
+void Add::lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const {
+    const auto index = ctx.local();
+    const auto x = ctx.local();
+    const auto y = ctx.local();
+    const auto sum = ctx.local();
+
+    // the loop owns these steps. each iter writes one output value
+    Block body;
+    body.emit(std::make_unique<Load>(args.at(0), index, x));
+    body.emit(std::make_unique<Load>(args.at(1), index, y));
+    body.emit(std::make_unique<BinaryOp>(ArithmeticOp::Add, x, y, sum));
+    body.emit(std::make_unique<Store>(out.at(0), index, sum));
+    ctx.emit(std::make_unique<ForLoop>(index, ctx.length(out.at(0)), std::move(body)));
+}
+
+} // namespace detail
+
+detail::LoopIR Lowerer::lower(const Graph& graph) const {
+    GraphVerifier{}.verify(graph);
+    detail::LoweringContext ctx;
+    // map each (producer, result idx) to one buffer, even for shared uses
+    std::vector<detail::Buffers> buffers;
+    for (const auto& node : graph.data->nodes) {
+        detail::Buffers args;
+        for (auto id : node.operands) {
+            args.push_back(buffers.at(id.producer).at(id.resultIndex));
+        }
+        detail::Buffers out;
+        for (auto spec : node.results) out.push_back(ctx.declareBuffer(spec));
+        node.operation->lower(args, out, ctx);
+        buffers.push_back(std::move(out));
+    }
+
+    for (const auto& [name, id] : graph.data->outputs) {
+        ctx.bindOutput(name, buffers.at(id.producer).at(id.resultIndex));
+    }
+    return ctx.finish();
+}
+
+Program::Program(detail::LoopIR ir)
+    : code{std::make_unique<const detail::LoopIR>(std::move(ir))} {}
+Program::~Program() = default;
+Program::Program(Program&&) noexcept = default;
+Program& Program::operator=(Program&&) noexcept = default;
+
+void Program::accept(InstructionVisitor& visitor) const {
+    if (!code) throw std::logic_error("empty program");
+    code->accept(visitor);
+}
+
+Program Compiler::compile(const Graph& graph) const {
+    return Program{Lowerer{}.lower(graph)};
+}
+
+} // namespace minixla

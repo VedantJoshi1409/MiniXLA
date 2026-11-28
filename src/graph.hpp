@@ -1,6 +1,6 @@
 #pragma once
 
-#include <minixla/minixla.hpp>
+#include "loop.hpp"
 #include <span>
 #include <functional>
 #include <utility>
@@ -17,6 +17,7 @@ using Arguments = std::vector<std::reference_wrapper<const Tensor>>;
 
 struct Operation {
     virtual Tensors evaluate(const Arguments& args, const Bindings& inputs) const = 0;
+    virtual void lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const = 0;
     virtual ~Operation() = default;
     virtual Specs infer(std::span<const TensorSpec> inputs) const = 0;
 };
@@ -27,11 +28,13 @@ struct Input final : Operation {
 
     Input(std::string name, TensorSpec spec) : name{std::move(name)}, spec{spec} {}
     Tensors evaluate(const Arguments& args, const Bindings& inputs) const override;
+    void lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const override;
     Specs infer(std::span<const TensorSpec> inputs) const override;
 };
 
 struct Add final : Operation {
     Tensors evaluate(const Arguments& args, const Bindings& inputs) const override;
+    void lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const override;
     Specs infer(std::span<const TensorSpec> inputs) const override;
 };
 
@@ -51,3 +54,10 @@ struct GraphData {
 };
 
 } // namespace minixla::detail
+
+namespace minixla {
+class Lowerer {
+public:
+    detail::LoopIR lower(const Graph& graph) const;
+};
+}

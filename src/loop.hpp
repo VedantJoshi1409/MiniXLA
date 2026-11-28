@@ -1,0 +1,32 @@
+#pragma once
+
+#include <minixla/minixla.hpp>
+#include <minixla/loop_ir.hpp>
+
+namespace minixla::detail {
+
+using Buffers = std::vector<BufferId>;
+
+struct LoopIR {
+    std::vector<BufferDecl> buffers;
+    Block root;
+    std::map<std::string, BufferId> outputs;
+    std::size_t localCount = 0;
+
+    void validate() const;
+    void accept(InstructionVisitor& visitor) const;
+};
+
+class LoweringContext {
+    LoopIR ir;
+public:
+    BufferId declareBuffer(TensorSpec spec);
+    void bindInput(BufferId id, const std::string& name);
+    void bindOutput(const std::string& name, BufferId id);
+    std::size_t length(BufferId id) const;
+    LocalId local();
+    void emit(std::unique_ptr<const Instruction> step);
+    LoopIR finish();
+};
+
+} // namespace minixla::detail

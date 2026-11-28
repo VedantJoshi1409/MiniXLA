@@ -23,10 +23,14 @@ build/vector_add.o: examples/vector_add.cpp | build
 build:
 	mkdir -p $@
 
-check: all
+build/check: tests/check.cpp $(library) | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $(LDFLAGS) $< $(library) $(LDLIBS) -o $@
+
+check: all build/check
 	./$(client)
+	./build/check
 
 clean:
 	rm -rf build
 
--include $(objects:.o=.d) build/vector_add.d
+-include $(objects:.o=.d) build/vector_add.d build/check.d
