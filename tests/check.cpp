@@ -1,6 +1,7 @@
 #include <minixla/minixla.hpp>
 #include <minixla/loop_ir.hpp>
 #include <stdexcept>
+#include <iostream>
 
 using namespace minixla;
 
@@ -27,19 +28,46 @@ struct Trace final : InstructionVisitor {
     void visit(const Store&) override { steps += "store"; }
 };
 
-Program compileSum() {
+void expectDiagnostic(const std::string& expected, auto action) {
+    try {
+        action();
+    } catch (const std::invalid_argument& error) {
+        require(error.what() == expected, error.what());
+        std::cout << "Rejected: " << error.what() << '\n';
+        return;
+    }
+    throw std::runtime_error("accepted bad input: " + expected);
+}
+
+void checkBindings(const auto& evaluate) {
+    expectDiagnostic("missing input 'y'", [&] {
+        evaluate(Bindings{{"x", {1, 2, 3}}});
+    });
+    expectDiagnostic("input 'x': expected length 3, got 2", [&] {
+        evaluate(Bindings{{"x", {1, 2}}, {"y", {4, 5, 6}}});
+    });
+}
+
+Graph buildSum() {
     GraphBuilder builder;
     const auto x = builder.input("x", {3});
     const auto y = builder.input("y", {3});
-    auto graph = builder.build({{"sum", builder.add(x, y)}});
-    // the program must outlive both the graph and builder
-    return Compiler{}.compile(graph);
+    return builder.build({{"sum", builder.add(x, y)}});
 }
 
 } // namespace
 
 int main() {
-    const auto program = compileSum();
+    std::cout << "Reference checks\n";
+    const auto graph = buildSum();
+    checkBindings([&](const Bindings& inputs) {
+        ReferenceInterpreter{}.evaluate(graph, inputs);
+    });
+
+    std::cout << "Lowered checks\n";
+    // the temporary graph is gone before the first run
+    const auto program = Compiler{}.compile(buildSum());
+    checkBindings([&](const Bindings& inputs) { program.run(inputs); });
     Trace trace;
     program.accept(trace);
     require(trace.steps == "buffer buffer buffer loop load load add store", "wrong loop body");
@@ -51,4 +79,18 @@ int main() {
     const auto& counts = second.counters;
     require(counts.loads == 6 && counts.additions == 3 && counts.stores == 3,
             "wrong per-run instruction counts");
+
+    GraphBuilder builder;
+    const auto x = builder.input("x", {2});
+    const auto y = builder.input("y", {3});
+    expectDiagnostic("add requires two vectors of equal length", [&] { builder.add(x, y); });
+    expectDiagnostic("duplicate input 'x'", [&] { builder.input("x", {2}); });
+    const auto twice = builder.add(x, x);
+    const auto shared = builder.build({{"x", x}, {"twice", twice}, {"total", builder.add(twice, x)}});
+    expectDiagnostic("value belongs to a different graph", [&] { builder.add(x, x); });
+    const Bindings inputs{{"x", {1, 2}}, {"y", {3, 4, 5}}};
+    const Results expected{{"x", {1, 2}}, {"twice", {2, 4}}, {"total", {3, 6}}};
+    require(ReferenceInterpreter{}.evaluate(shared, inputs) == expected, "bad reference mapping");
+    require(Compiler{}.compile(shared).run(inputs).outputs == expected, "bad buffer mapping");
+    std::cout << "All checks passed\n";
 }
