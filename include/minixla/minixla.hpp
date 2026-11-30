@@ -77,6 +77,17 @@ public:
 namespace detail { struct LoopIR; }
 struct InstructionVisitor;
 
+struct ExecutionCounters {
+    std::size_t loads = 0;
+    std::size_t additions = 0;
+    std::size_t stores = 0;
+};
+
+struct RunResult {
+    Results outputs;
+    ExecutionCounters counters;
+};
+
 class Program {
     friend class Compiler;
     std::unique_ptr<const detail::LoopIR> code;
@@ -85,6 +96,7 @@ public:
     ~Program();
     Program(Program&&) noexcept;
     Program& operator=(Program&&) noexcept;
+    RunResult run(const Bindings& inputs) const;
     void accept(InstructionVisitor& visitor) const;
 };
 

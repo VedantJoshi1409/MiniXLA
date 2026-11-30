@@ -43,4 +43,12 @@ int main() {
     Trace trace;
     program.accept(trace);
     require(trace.steps == "buffer buffer buffer loop load load add store", "wrong loop body");
+
+    const auto first = program.run({{"y", {4, 5, 6}}, {"x", {1, 2, 3}}});
+    const auto second = program.run({{"x", {3, -2, 1}}, {"y", {1, 2, -1}}});
+    require(first.outputs.at("sum") == Tensor{5, 7, 9}, "first result changed");
+    require(second.outputs.at("sum") == Tensor{4, 0, 0}, "wrong second result");
+    const auto& counts = second.counters;
+    require(counts.loads == 6 && counts.additions == 3 && counts.stores == 3,
+            "wrong per-run instruction counts");
 }
