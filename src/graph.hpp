@@ -1,13 +1,14 @@
 #pragma once
 
-#include "loop.hpp"
+#include <minixla/minixla.hpp>
 #include <span>
 #include <functional>
 #include <utility>
 
 namespace minixla::detail {
 
-const Tensor& bindInput(const Bindings& inputs, const std::string& name, TensorSpec spec);
+class LoweringContext;
+using Buffers = std::vector<std::size_t>;
 
 struct GraphKey {};
 using Specs = std::vector<TensorSpec>;

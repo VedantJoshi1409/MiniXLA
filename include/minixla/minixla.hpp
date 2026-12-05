@@ -4,13 +4,14 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <set>
 #include <vector>
 
 namespace minixla {
 
 // a vector's length is its whole shape for this milestone
 struct TensorSpec {
-    std::size_t length;
+    std::size_t length = 0;
     bool operator==(const TensorSpec&) const = default;
 };
 
@@ -55,6 +56,7 @@ public:
 class GraphBuilder {
     std::unique_ptr<detail::GraphData> data;
     std::shared_ptr<const detail::GraphKey> key;
+    std::set<std::string> inputNames;
     detail::ValueId resolve(const Value& value) const;
 public:
     GraphBuilder();

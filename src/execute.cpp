@@ -1,4 +1,5 @@
-#include "graph.hpp"
+#include "bindings.hpp"
+#include "loop.hpp"
 #include <stdexcept>
 #include <variant>
 
@@ -43,8 +44,10 @@ public:
     RunResult finish() const {
         Results outputs;
         // two output names can share a buffer. give each its own values
-        for (const auto& [name, id] : ir.outputs) {
-            outputs.emplace(name, buffers.at(id).contents());
+        for (const auto& decl : ir.buffers) {
+            for (const auto& name : decl.outputNames) {
+                outputs.emplace(name, buffers.at(decl.id).contents());
+            }
         }
         return {std::move(outputs), counters};
     }

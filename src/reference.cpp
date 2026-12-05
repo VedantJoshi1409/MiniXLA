@@ -1,3 +1,4 @@
+#include "bindings.hpp"
 #include "graph.hpp"
 
 namespace minixla {

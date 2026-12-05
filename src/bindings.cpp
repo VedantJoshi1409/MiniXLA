@@ -1,4 +1,4 @@
-#include "graph.hpp"
+#include "bindings.hpp"
 #include <stdexcept>
 
 namespace minixla::detail {

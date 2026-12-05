@@ -57,14 +57,16 @@ detail::ValueId GraphBuilder::resolve(const Value& value) const {
 }
 
 Value GraphBuilder::input(std::string name, TensorSpec spec) {
-    for (const auto& node : data->nodes) {
-        const auto* input = dynamic_cast<const detail::Input*>(node.operation.get());
-        if (input && input->name == name) {
-            throw std::invalid_argument("duplicate input '" + name + "'");
-        }
+    const auto [it, inserted] = inputNames.insert(name);
+    if (!inserted) throw std::invalid_argument("duplicate input '" + name + "'");
+    try {
+        auto op = std::make_unique<detail::Input>(std::move(name), spec);
+        return {key, data->append(std::move(op), {})};
+    } catch (...) {
+        // release the name if construction failed
+        inputNames.erase(it);
+        throw;
     }
-    auto op = std::make_unique<detail::Input>(std::move(name), spec);
-    return {key, data->append(std::move(op), {})};
 }
 
 Value GraphBuilder::add(const Value& x, const Value& y) {
@@ -83,6 +85,7 @@ Graph GraphBuilder::build(const NamedValues& outputs) {
     data->outputs = std::move(names);
     data.swap(next.data);
     key.swap(next.key);
+    inputNames.clear();
     return Graph{std::move(next.data)};
 }
 

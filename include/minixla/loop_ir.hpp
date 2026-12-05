@@ -16,6 +16,8 @@ struct BufferDecl {
     BufferId id;
     std::size_t length;
     std::optional<std::string> inputName;
+    // a result can be returned under several names
+    std::vector<std::string> outputNames;
 };
 
 struct ForLoop;

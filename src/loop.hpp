@@ -5,12 +5,9 @@
 
 namespace minixla::detail {
 
-using Buffers = std::vector<BufferId>;
-
 struct LoopIR {
     std::vector<BufferDecl> buffers;
     Block root;
-    std::map<std::string, BufferId> outputs;
     std::size_t localCount = 0;
 
     void validate() const;

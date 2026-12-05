@@ -14,7 +14,10 @@ void require(bool condition, const char* message) {
 // walk the body once to inspect the compiled steps
 struct Trace final : InstructionVisitor {
     std::string steps;
-    void visit(const BufferDecl&) override { steps += "buffer "; }
+    void visit(const BufferDecl& decl) override {
+        if (decl.inputName) steps += *decl.inputName + " ";
+        for (const auto& name : decl.outputNames) steps += name + " ";
+    }
     void visit(const ForLoop& loop) override {
         require(loop.end == 3, "wrong loop length");
         steps += "loop ";
@@ -70,7 +73,7 @@ int main() {
     checkBindings([&](const Bindings& inputs) { program.run(inputs); });
     Trace trace;
     program.accept(trace);
-    require(trace.steps == "buffer buffer buffer loop load load add store", "wrong loop body");
+    require(trace.steps == "x y sum loop load load add store", "wrong loop body");
 
     const auto first = program.run({{"y", {4, 5, 6}}, {"x", {1, 2, 3}}});
     const auto second = program.run({{"x", {3, -2, 1}}, {"y", {1, 2, -1}}});

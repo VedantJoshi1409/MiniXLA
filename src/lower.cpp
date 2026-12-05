@@ -1,4 +1,5 @@
 #include "graph.hpp"
+#include "loop.hpp"
 #include <stdexcept>
 
 namespace minixla {
@@ -20,15 +21,17 @@ void LoopIR::accept(InstructionVisitor& visitor) const {
 }
 
 void LoopIR::validate() const {
-    if (outputs.empty()) throw std::logic_error("missing output buffer");
-    for (const auto& [name, id] : outputs) {
-        if (id >= buffers.size()) throw std::logic_error("invalid buffer for " + name);
+    bool hasOutput = false;
+    for (std::size_t i = 0; i < buffers.size(); ++i) {
+        if (buffers[i].id != i) throw std::logic_error("invalid buffer order");
+        if (!buffers[i].outputNames.empty()) hasOutput = true;
     }
+    if (!hasOutput) throw std::logic_error("missing output buffer");
 }
 
 BufferId LoweringContext::declareBuffer(TensorSpec spec) {
     const auto id = ir.buffers.size();
-    ir.buffers.push_back({id, spec.length, std::nullopt});
+    ir.buffers.push_back({id, spec.length, std::nullopt, {}});
     return id;
 }
 
@@ -37,7 +40,7 @@ void LoweringContext::bindInput(BufferId id, const std::string& name) {
 }
 
 void LoweringContext::bindOutput(const std::string& name, BufferId id) {
-    ir.outputs.emplace(name, id);
+    ir.buffers.at(id).outputNames.push_back(name);
 }
 
 std::size_t LoweringContext::length(BufferId id) const {
