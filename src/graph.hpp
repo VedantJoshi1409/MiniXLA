@@ -33,6 +33,14 @@ struct Input final : Operation {
     Specs infer(std::span<const TensorSpec> inputs) const override;
 };
 
+struct Constant final : Operation {
+    Tensor data;
+    explicit Constant(Tensor value) : data{std::move(value)} {}
+    Specs infer(std::span<const TensorSpec>) const override { return {data.spec()}; }
+    Tensors evaluate(const Arguments&, const Bindings&) const override { return {data}; }
+    void lower(const Buffers&, const Buffers&, LoweringContext&) const override;
+};
+
 struct Add final : Operation {
     Tensors evaluate(const Arguments& args, const Bindings& inputs) const override;
     void lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const override;

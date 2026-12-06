@@ -1,5 +1,6 @@
 #pragma once
 
+#include "tensor.hpp"
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -9,13 +10,6 @@
 
 namespace minixla {
 
-// a vector's length is its whole shape for this milestone
-struct TensorSpec {
-    std::size_t length = 0;
-    bool operator==(const TensorSpec&) const = default;
-};
-
-using Tensor = std::vector<float>;
 using Bindings = std::map<std::string, Tensor>;
 using Results = std::map<std::string, Tensor>;
 
@@ -62,6 +56,7 @@ public:
     GraphBuilder();
     ~GraphBuilder();
     Value input(std::string name, TensorSpec spec);
+    Value constant(Tensor data);
     Value add(const Value& x, const Value& y);
     Graph build(const NamedValues& outputs);
 };

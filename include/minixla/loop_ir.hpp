@@ -1,5 +1,6 @@
 #pragma once
 
+#include "tensor.hpp"
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -14,7 +15,8 @@ using LocalId = std::size_t;
 
 struct BufferDecl {
     BufferId id;
-    std::size_t length;
+    TensorSpec spec;
+    std::optional<Tensor> initializer;
     std::optional<std::string> inputName;
     // a result can be returned under several names
     std::vector<std::string> outputNames;

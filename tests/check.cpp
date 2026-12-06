@@ -61,6 +61,19 @@ Graph buildSum() {
 } // namespace
 
 int main() {
+    {
+        GraphBuilder literals;
+        const Tensor scalar({}, {2});
+        const Tensor vector{1, 2, 3};
+        const Tensor matrix({2, 2}, {1, 2, 3, 4});
+        const auto graph = literals.build({{"s", literals.constant(scalar)},
+            {"v", literals.constant(vector)}, {"m", literals.constant(matrix)}});
+        const Results expected{{"s", scalar}, {"v", vector}, {"m", matrix}};
+        require(ReferenceInterpreter{}.evaluate(graph, {}) == expected, "constant shapes");
+        require(Compiler{}.compile(graph).run({}).outputs == expected, "constant buffers");
+        expectDiagnostic("data size differs from shape [2,2]", [] { Tensor({2, 2}, {1, 2}); });
+    }
+
     std::cout << "Reference checks\n";
     const auto graph = buildSum();
     checkBindings([&](const Bindings& inputs) {

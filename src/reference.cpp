@@ -11,7 +11,7 @@ Tensors Input::evaluate(const Arguments&, const Bindings& inputs) const {
 Tensors Add::evaluate(const Arguments& args, const Bindings&) const {
     const auto& x = args.at(0).get();
     const auto& y = args.at(1).get();
-    Tensor sum(x.size());
+    Tensor sum = Tensor::zeros(x.spec());
     // graph verification and binding already checked both lengths
     for (std::size_t i = 0; i < x.size(); ++i) {
         sum[i] = x[i] + y[i];

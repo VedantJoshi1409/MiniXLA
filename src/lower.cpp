@@ -31,8 +31,20 @@ void LoopIR::validate() const {
 
 BufferId LoweringContext::declareBuffer(TensorSpec spec) {
     const auto id = ir.buffers.size();
-    ir.buffers.push_back({id, spec.length, std::nullopt, {}});
+    ir.buffers.push_back({id, spec, std::nullopt, std::nullopt, {}});
     return id;
+}
+
+void LoweringContext::initialize(BufferId id, const Tensor& value) {
+    ir.buffers.at(id).initializer = value;
+}
+
+const TensorSpec& LoweringContext::shape(BufferId id) const {
+    return ir.buffers.at(id).spec;
+}
+
+void Constant::lower(const Buffers&, const Buffers& out, LoweringContext& ctx) const {
+    ctx.initialize(out.at(0), data);
 }
 
 void LoweringContext::bindInput(BufferId id, const std::string& name) {
@@ -44,7 +56,7 @@ void LoweringContext::bindOutput(const std::string& name, BufferId id) {
 }
 
 std::size_t LoweringContext::length(BufferId id) const {
-    return ir.buffers.at(id).length;
+    return shape(id).count();
 }
 
 LocalId LoweringContext::local() {

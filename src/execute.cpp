@@ -10,8 +10,8 @@ class Buffer {
     Tensor values;
 public:
     explicit Buffer(Tensor values) : values{std::move(values)} {}
-    float load(std::size_t offset) const { return values.at(offset); }
-    void store(std::size_t offset, float value) { values.at(offset) = value; }
+    float load(std::size_t offset) const { return values[offset]; }
+    void store(std::size_t offset, float value) { values[offset] = value; }
     const Tensor& contents() const { return values; }
 };
 
@@ -29,9 +29,11 @@ public:
         // bind every input before executing the first instruction
         for (const auto& decl : ir.buffers) {
             if (decl.inputName) {
-                buffers.emplace_back(detail::bindInput(inputs, *decl.inputName, {decl.length}));
+                buffers.emplace_back(detail::bindInput(inputs, *decl.inputName, decl.spec));
+            } else if (decl.initializer) {
+                buffers.emplace_back(*decl.initializer);
             } else {
-                buffers.emplace_back(Tensor(decl.length));
+                buffers.emplace_back(Tensor::zeros(decl.spec));
             }
         }
     }

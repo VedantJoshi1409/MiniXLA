@@ -18,6 +18,8 @@ class LoweringContext {
     LoopIR ir;
 public:
     BufferId declareBuffer(TensorSpec spec);
+    void initialize(BufferId id, const Tensor& value);
+    const TensorSpec& shape(BufferId id) const;
     void bindInput(BufferId id, const std::string& name);
     void bindOutput(const std::string& name, BufferId id);
     std::size_t length(BufferId id) const;

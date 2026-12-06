@@ -9,9 +9,13 @@ const Tensor& bindInput(const Bindings& inputs, const std::string& name, TensorS
         throw std::invalid_argument("missing input '" + name + "'");
     }
     // check the shape before reading values
-    if (it->second.size() != spec.length) {
+    if (it->second.spec() != spec && it->second.spec().rank() == 1 && spec.rank() == 1) {
         throw std::invalid_argument("input '" + name + "': expected length " +
-            std::to_string(spec.length) + ", got " + std::to_string(it->second.size()));
+            std::to_string(spec.count()) + ", got " + std::to_string(it->second.size()));
+    }
+    if (it->second.spec() != spec) {
+        throw std::invalid_argument("input '" + name + "': expected shape " + spec.describe() +
+            ", got " + it->second.spec().describe());
     }
     return it->second;
 }
