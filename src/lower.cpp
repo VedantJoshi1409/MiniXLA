@@ -77,7 +77,7 @@ void Input::lower(const Buffers&, const Buffers& out, LoweringContext& ctx) cons
     ctx.bindInput(out.at(0), name);
 }
 
-void Add::lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const {
+void Elementwise::lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const {
     const auto index = ctx.local();
     const auto x = ctx.local();
     const auto y = ctx.local();
@@ -85,11 +85,38 @@ void Add::lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) c
 
     // the loop owns these steps. each iter writes one output value
     Block body;
-    body.emit(std::make_unique<Load>(args.at(0), index, x));
-    body.emit(std::make_unique<Load>(args.at(1), index, y));
-    body.emit(std::make_unique<BinaryOp>(ArithmeticOp::Add, x, y, sum));
-    body.emit(std::make_unique<Store>(out.at(0), index, sum));
+    const Index current{std::nullopt, 0, index};
+    // a scalar load always reads slot zero
+    body.emit(std::make_unique<Load>(args.at(0), ctx.shape(args[0]).rank() ? current : Index{}, x));
+    body.emit(std::make_unique<Load>(args.at(1), ctx.shape(args[1]).rank() ? current : Index{}, y));
+    auto op = kind == Kind::Add ? ArithmeticOp::Add : ArithmeticOp::Multiply;
+    body.emit(std::make_unique<BinaryOp>(op, x, y, sum));
+    body.emit(std::make_unique<Store>(out.at(0), current, sum));
     ctx.emit(std::make_unique<ForLoop>(index, ctx.length(out.at(0)), std::move(body)));
+}
+
+void MatMul::lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const {
+    const auto rows = ctx.shape(args[0]).extent(0);
+    const auto inner = ctx.shape(args[0]).extent(1);
+    const auto cols = ctx.shape(args[1]).extent(1);
+    const auto row = ctx.local(), col = ctx.local(), k = ctx.local();
+    const auto a = ctx.local(), b = ctx.local(), product = ctx.local(), acc = ctx.local();
+
+    Block dot;
+    dot.emit(std::make_unique<Load>(args[0], Index{row, inner, k}, a));
+    dot.emit(std::make_unique<Load>(args[1], Index{k, cols, col}, b));
+    dot.emit(std::make_unique<BinaryOp>(ArithmeticOp::Multiply, a, b, product));
+    dot.emit(std::make_unique<BinaryOp>(ArithmeticOp::Add, acc, product, acc));
+
+    // reset the accumulator for each cell, including empty dot products
+    Block cell;
+    cell.emit(std::make_unique<Assign>(acc, 0.0f));
+    cell.emit(std::make_unique<ForLoop>(k, inner, std::move(dot)));
+    cell.emit(std::make_unique<Store>(out[0], Index{row, cols, col}, acc));
+
+    Block rowBody;
+    rowBody.emit(std::make_unique<ForLoop>(col, cols, std::move(cell)));
+    ctx.emit(std::make_unique<ForLoop>(row, rows, std::move(rowBody)));
 }
 
 } // namespace detail

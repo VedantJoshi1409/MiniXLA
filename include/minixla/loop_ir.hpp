@@ -26,6 +26,7 @@ struct ForLoop;
 struct Load;
 struct BinaryOp;
 struct Store;
+struct Assign;
 
 struct InstructionVisitor {
     virtual ~InstructionVisitor() = default;
@@ -33,6 +34,7 @@ struct InstructionVisitor {
     virtual void visit(const ForLoop&) = 0;
     virtual void visit(const Load&) = 0;
     virtual void visit(const BinaryOp&) = 0;
+    virtual void visit(const Assign&) = 0;
     virtual void visit(const Store&) = 0;
 };
 
@@ -59,16 +61,31 @@ struct ForLoop final : Instruction {
     void accept(InstructionVisitor& visitor) const override { visitor.visit(*this); }
 };
 
+// row-major offset: row * stride + column. absent terms contribute zero
+struct Index {
+    std::optional<LocalId> row;
+    std::size_t stride = 0;
+    std::optional<LocalId> column;
+};
+
+struct Assign final : Instruction {
+    LocalId target;
+    float value;
+    Assign(LocalId target, float value) : target{target}, value{value} {}
+    void accept(InstructionVisitor& visitor) const override { visitor.visit(*this); }
+};
+
 struct Load final : Instruction {
     BufferId source;
-    LocalId offset, result;
+    Index offset;
+    LocalId result;
 
-    Load(BufferId source, LocalId offset, LocalId result)
+    Load(BufferId source, Index offset, LocalId result)
         : source{source}, offset{offset}, result{result} {}
     void accept(InstructionVisitor& visitor) const override { visitor.visit(*this); }
 };
 
-enum class ArithmeticOp { Add };
+enum class ArithmeticOp { Add, Multiply };
 
 struct BinaryOp final : Instruction {
     ArithmeticOp op;
@@ -81,9 +98,10 @@ struct BinaryOp final : Instruction {
 
 struct Store final : Instruction {
     BufferId target;
-    LocalId offset, value;
+    Index offset;
+    LocalId value;
 
-    Store(BufferId target, LocalId offset, LocalId value)
+    Store(BufferId target, Index offset, LocalId value)
         : target{target}, offset{offset}, value{value} {}
     void accept(InstructionVisitor& visitor) const override { visitor.visit(*this); }
 };

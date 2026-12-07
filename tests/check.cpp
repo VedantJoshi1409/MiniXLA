@@ -23,6 +23,7 @@ struct Trace final : InstructionVisitor {
         steps += "loop ";
         loop.body.walk(*this);
     }
+    void visit(const Assign&) override { steps += "assign "; }
     void visit(const Load&) override { steps += "load "; }
     void visit(const BinaryOp& op) override {
         require(op.op == ArithmeticOp::Add, "wrong arithmetic");
@@ -99,7 +100,7 @@ int main() {
     GraphBuilder builder;
     const auto x = builder.input("x", {2});
     const auto y = builder.input("y", {3});
-    expectDiagnostic("add requires two vectors of equal length", [&] { builder.add(x, y); });
+    expectDiagnostic("elementwise operands must match or be scalar", [&] { builder.add(x, y); });
     expectDiagnostic("duplicate input 'x'", [&] { builder.input("x", {2}); });
     const auto twice = builder.add(x, x);
     const auto shared = builder.build({{"x", x}, {"twice", twice}, {"total", builder.add(twice, x)}});

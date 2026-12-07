@@ -41,6 +41,10 @@ public:
     Buffer& buffer(BufferId id) { return buffers.at(id); }
     Local& local(LocalId id) { return locals.at(id); }
     std::size_t index(LocalId id) const { return std::get<std::size_t>(locals.at(id)); }
+    std::size_t offset(const Index& expr) const {
+        return (expr.row ? index(*expr.row) * expr.stride : 0) +
+               (expr.column ? index(*expr.column) : 0);
+    }
     float scalar(LocalId id) const { return std::get<float>(locals.at(id)); }
 
     RunResult finish() const {
@@ -70,8 +74,10 @@ class LoopInterpreter final : public InstructionVisitor {
         }
     }
 
+    void visit(const Assign& assign) override { ctx.local(assign.target) = assign.value; }
+
     void visit(const Load& load) override {
-        const auto offset = ctx.index(load.offset);
+        const auto offset = ctx.offset(load.offset);
         ctx.local(load.result) = ctx.buffer(load.source).load(offset);
         ++ctx.counters.loads;
     }
@@ -82,11 +88,15 @@ class LoopInterpreter final : public InstructionVisitor {
             ctx.local(op.result) = ctx.scalar(op.lhs) + ctx.scalar(op.rhs);
             ++ctx.counters.additions;
             break;
+        case ArithmeticOp::Multiply:
+            ctx.local(op.result) = ctx.scalar(op.lhs) * ctx.scalar(op.rhs);
+            ++ctx.counters.multiplications;
+            break;
         }
     }
 
     void visit(const Store& store) override {
-        ctx.buffer(store.target).store(ctx.index(store.offset), ctx.scalar(store.value));
+        ctx.buffer(store.target).store(ctx.offset(store.offset), ctx.scalar(store.value));
         ++ctx.counters.stores;
     }
 

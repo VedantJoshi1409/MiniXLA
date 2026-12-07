@@ -41,7 +41,19 @@ struct Constant final : Operation {
     void lower(const Buffers&, const Buffers&, LoweringContext&) const override;
 };
 
-struct Add final : Operation {
+struct Elementwise : Operation {
+    enum class Kind { Add, Multiply };
+    const Kind kind;
+    explicit Elementwise(Kind kind) : kind{kind} {}
+    Tensors evaluate(const Arguments& args, const Bindings&) const override;
+    void lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const override;
+    Specs infer(std::span<const TensorSpec> inputs) const override;
+};
+
+struct Add final : Elementwise { Add() : Elementwise{Kind::Add} {} };
+struct Multiply final : Elementwise { Multiply() : Elementwise{Kind::Multiply} {} };
+
+struct MatMul final : Operation {
     Tensors evaluate(const Arguments& args, const Bindings& inputs) const override;
     void lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const override;
     Specs infer(std::span<const TensorSpec> inputs) const override;

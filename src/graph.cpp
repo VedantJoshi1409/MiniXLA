@@ -11,11 +11,19 @@ Specs Input::infer(std::span<const TensorSpec> inputs) const {
     return {spec};
 }
 
-Specs Add::infer(std::span<const TensorSpec> inputs) const {
-    if (inputs.size() != 2 || inputs[0] != inputs[1]) {
-        throw std::invalid_argument("add requires two vectors of equal length");
-    }
-    return {inputs[0]};
+Specs Elementwise::infer(std::span<const TensorSpec> inputs) const {
+    if (inputs.size() != 2) throw std::invalid_argument("expected two operands");
+    if (inputs[0].rank() == 0) return {inputs[1]};
+    if (inputs[1].rank() == 0 || inputs[0] == inputs[1]) return {inputs[0]};
+    throw std::invalid_argument("elementwise operands must match or be scalar");
+}
+
+Specs MatMul::infer(std::span<const TensorSpec> inputs) const {
+    if (inputs.size() != 2 || inputs[0].rank() != 2 || inputs[1].rank() != 2)
+        throw std::invalid_argument("matmul needs two matrices");
+    if (inputs[0].extent(1) != inputs[1].extent(0))
+        throw std::invalid_argument("matmul inner dimensions differ");
+    return {TensorSpec{inputs[0].extent(0), inputs[1].extent(1)}};
 }
 
 Specs GraphData::operandSpecs(const Node& node, std::size_t limit) const {
@@ -75,6 +83,14 @@ Value GraphBuilder::constant(Tensor dataValue) {
 
 Value GraphBuilder::add(const Value& x, const Value& y) {
     return {key, data->append(std::make_unique<detail::Add>(), {resolve(x), resolve(y)})};
+}
+
+Value GraphBuilder::multiply(const Value& x, const Value& y) {
+    return {key, data->append(std::make_unique<detail::Multiply>(), {resolve(x), resolve(y)})};
+}
+
+Value GraphBuilder::matmul(const Value& x, const Value& y) {
+    return {key, data->append(std::make_unique<detail::MatMul>(), {resolve(x), resolve(y)})};
 }
 
 Graph GraphBuilder::build(const NamedValues& outputs) {

@@ -57,6 +57,8 @@ public:
     ~GraphBuilder();
     Value input(std::string name, TensorSpec spec);
     Value constant(Tensor data);
+    Value multiply(const Value& x, const Value& y);
+    Value matmul(const Value& x, const Value& y);
     Value add(const Value& x, const Value& y);
     Graph build(const NamedValues& outputs);
 };
@@ -77,6 +79,7 @@ struct InstructionVisitor;
 struct ExecutionCounters {
     std::size_t loads = 0;
     std::size_t additions = 0;
+    std::size_t multiplications = 0;
     std::size_t stores = 0;
 };
 

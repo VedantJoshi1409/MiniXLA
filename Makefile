@@ -26,11 +26,15 @@ build:
 build/check: tests/check.cpp $(library) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $(LDFLAGS) $< $(library) $(LDLIBS) -o $@
 
-check: all build/check
+build/core: tests/core.cpp $(library) | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $(LDFLAGS) $< $(library) $(LDLIBS) -o $@
+
+check: all build/check build/core
 	./$(client)
 	./build/check
+	./build/core
 
 clean:
 	rm -rf build
 
--include $(objects:.o=.d) build/vector_add.d build/check.d
+-include $(objects:.o=.d) build/vector_add.d build/check.d build/core.d
