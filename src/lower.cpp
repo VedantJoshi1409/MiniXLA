@@ -154,8 +154,6 @@ void Program::accept(InstructionVisitor& visitor) const {
     code->accept(visitor);
 }
 
-Program Compiler::compile(const Graph& graph) const {
-    return Program{Lowerer{}.lower(graph)};
-}
+
 
 } // namespace minixla

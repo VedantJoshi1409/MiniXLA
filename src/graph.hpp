@@ -16,7 +16,11 @@ using Specs = std::vector<TensorSpec>;
 using Tensors = std::vector<Tensor>;
 using Arguments = std::vector<std::reference_wrapper<const Tensor>>;
 
+enum class OpKind { Input, Constant, Add, Multiply, MatMul };
+
 struct Operation {
+    virtual OpKind kindOf() const = 0;
+    virtual std::unique_ptr<Operation> clone() const = 0;
     virtual Tensors evaluate(const Arguments& args, const Bindings& inputs) const = 0;
     virtual void lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const = 0;
     virtual ~Operation() = default;
@@ -24,6 +28,8 @@ struct Operation {
 };
 
 struct Input final : Operation {
+    OpKind kindOf() const override { return OpKind::Input; }
+    std::unique_ptr<Operation> clone() const override { return std::make_unique<Input>(*this); }
     std::string name;
     TensorSpec spec;
 
@@ -34,6 +40,8 @@ struct Input final : Operation {
 };
 
 struct Constant final : Operation {
+    OpKind kindOf() const override { return OpKind::Constant; }
+    std::unique_ptr<Operation> clone() const override { return std::make_unique<Constant>(*this); }
     Tensor data;
     explicit Constant(Tensor value) : data{std::move(value)} {}
     Specs infer(std::span<const TensorSpec>) const override { return {data.spec()}; }
@@ -50,10 +58,20 @@ struct Elementwise : Operation {
     Specs infer(std::span<const TensorSpec> inputs) const override;
 };
 
-struct Add final : Elementwise { Add() : Elementwise{Kind::Add} {} };
-struct Multiply final : Elementwise { Multiply() : Elementwise{Kind::Multiply} {} };
+struct Add final : Elementwise {
+    Add() : Elementwise{Kind::Add} {}
+    OpKind kindOf() const override { return OpKind::Add; }
+    std::unique_ptr<Operation> clone() const override { return std::make_unique<Add>(*this); }
+};
+struct Multiply final : Elementwise {
+    Multiply() : Elementwise{Kind::Multiply} {}
+    OpKind kindOf() const override { return OpKind::Multiply; }
+    std::unique_ptr<Operation> clone() const override { return std::make_unique<Multiply>(*this); }
+};
 
 struct MatMul final : Operation {
+    OpKind kindOf() const override { return OpKind::MatMul; }
+    std::unique_ptr<Operation> clone() const override { return std::make_unique<MatMul>(*this); }
     Tensors evaluate(const Arguments& args, const Bindings& inputs) const override;
     void lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const override;
     Specs infer(std::span<const TensorSpec> inputs) const override;

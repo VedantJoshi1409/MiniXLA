@@ -14,11 +14,13 @@ using Bindings = std::map<std::string, Tensor>;
 using Results = std::map<std::string, Tensor>;
 
 namespace detail {
+class GraphPass;
 struct GraphData;
 struct GraphKey;
 struct ValueId {
     std::size_t producer;
     std::size_t resultIndex = 0;
+    auto operator<=>(const ValueId&) const = default;
 };
 }
 
@@ -39,6 +41,7 @@ class Graph {
     friend class GraphVerifier;
     friend class ReferenceInterpreter;
     friend class Lowerer;
+    friend class detail::GraphPass;
     std::unique_ptr<const detail::GraphData> data;
     explicit Graph(std::unique_ptr<detail::GraphData> data);
 public:
@@ -100,8 +103,27 @@ public:
     void accept(InstructionVisitor& visitor) const;
 };
 
+struct CompileOptions {
+    bool constantFolding = true;
+    bool cse = true;
+    bool deadCodeElimination = true;
+};
+
+struct PassReport {
+    std::string name;
+    std::size_t changed;
+    std::size_t nodesBefore, nodesAfter;
+};
+
+struct CompilationReport {
+    std::vector<PassReport> passes;
+    std::string format() const;
+};
+
 class Compiler {
 public:
+    Program compile(const Graph& graph, CompileOptions options, CompilationReport& report) const;
+    Program compile(const Graph& graph, CompileOptions options) const;
     Program compile(const Graph& graph) const;
 };
 
