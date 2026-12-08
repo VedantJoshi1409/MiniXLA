@@ -3,12 +3,12 @@ CPPFLAGS += -Iinclude
 FLAGS = -std=c++20 -Wall -Wextra -Wpedantic -MMD -MP
 objects := $(patsubst src/%.cpp,build/%.o,$(wildcard src/*.cpp))
 library := build/libminixla.a
-client := build/vector_add
+clients := build/vector_add build/optimized_graph
 
 .PHONY: all clean check
-all: $(client)
+all: $(clients)
 
-$(client): build/vector_add.o $(library)
+$(clients): build/%: build/%.o $(library)
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 $(library): $(objects)
@@ -17,23 +17,18 @@ $(library): $(objects)
 build/%.o: src/%.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) -c $< -o $@
 
-build/vector_add.o: examples/vector_add.cpp | build
+build/vector_add.o build/optimized_graph.o: build/%.o: examples/%.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) -c $< -o $@
 
 build:
 	mkdir -p $@
 
-build/check: tests/check.cpp $(library) | build
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $(LDFLAGS) $< $(library) $(LDLIBS) -o $@
-
-build/passes: tests/passes.cpp $(library) | build
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $(LDFLAGS) $< $(library) $(LDLIBS) -o $@
-
-build/core: tests/core.cpp $(library) | build
+build/check build/passes build/core: build/%: tests/%.cpp $(library) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $(LDFLAGS) $< $(library) $(LDLIBS) -o $@
 
 check: all build/check build/core build/passes
-	./$(client)
+	./build/vector_add
+	./build/optimized_graph
 	./build/check
 	./build/core
 	./build/passes
@@ -41,4 +36,4 @@ check: all build/check build/core build/passes
 clean:
 	rm -rf build
 
--include $(objects:.o=.d) build/vector_add.d build/check.d build/core.d build/passes.d
+-include $(objects:.o=.d) build/vector_add.d build/optimized_graph.d build/check.d build/core.d build/passes.d
