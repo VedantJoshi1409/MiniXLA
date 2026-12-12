@@ -37,6 +37,18 @@ Tensor::Tensor(TensorSpec spec, std::vector<float> values) : shape{spec}, data{s
     if (data.size() != spec.count()) throw std::invalid_argument("data size differs from shape " + spec.describe());
 }
 
+Tensor::Tensor(Tensor&& other) noexcept : shape{other.shape} {
+    data.swap(other.data);
+    other.shape = TensorSpec{0}; // moved-from tensors are empty vectors
+}
+
+Tensor& Tensor::operator=(Tensor other) noexcept {
+    // commit shape and data together after the copy succeeds
+    std::swap(shape, other.shape);
+    data.swap(other.data);
+    return *this;
+}
+
 Tensor Tensor::zeros(TensorSpec spec) {
     return {spec, std::vector<float>(spec.count())};
 }

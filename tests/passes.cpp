@@ -57,6 +57,25 @@ void commonExpressions() {
     require(result.outputs == expected && result.counters.stores == 10, "incorrect cse remap");
 }
 
+void composition() {
+    GraphBuilder b;
+    auto x = b.input("x", {2}), a = b.constant(Tensor({}, {2}));
+    auto four = b.constant(Tensor({}, {4}));
+    auto left = b.multiply(x, b.add(a, a)), right = b.multiply(x, four);
+    b.multiply(x, x);
+    auto g = b.build({{"left", left}, {"right", right}, {"both", b.add(left, right)}});
+    CompilationReport report;
+    const Bindings values{{"x", {1, 3}}};
+    auto optimized = Compiler{}.compile(g, {}, report).run(values);
+    auto defaults = Compiler{}.compile(g).run(values);
+    require(report.passes.size() == 3 && report.passes[0].changed == 1 &&
+            report.passes[1].changed == 2 && report.passes[2].changed == 2, "pass interaction");
+    require(defaults.counters.stores == 4 && defaults.outputs == optimized.outputs,
+            "single-argument compile must optimize");
+    require(optimized.outputs == Results{{"left", {4, 12}}, {"right", {4, 12}}, {"both", {8, 24}}},
+            "composed passes changed output aliases");
+}
+
 void exactConstants() {
     GraphBuilder b;
     auto scalar = [&](std::uint32_t bits) {
@@ -110,6 +129,7 @@ void deadBranches() {
 int main() {
     cascadingFolds();
     commonExpressions();
+    composition();
     exactConstants();
     deadBranches();
     std::cout << "Optimization checks passed (all 8 configurations)\n";

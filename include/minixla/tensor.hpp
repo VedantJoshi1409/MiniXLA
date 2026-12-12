@@ -28,6 +28,9 @@ public:
     // a plain list still builds a vector, including a one-element vector
     Tensor(std::initializer_list<float> values);
     Tensor(TensorSpec spec, std::vector<float> values);
+    Tensor(const Tensor&) = default;
+    Tensor(Tensor&& other) noexcept;
+    Tensor& operator=(Tensor other) noexcept;
     static Tensor zeros(TensorSpec spec);
     const TensorSpec& spec() const { return shape; }
     std::size_t size() const { return data.size(); }

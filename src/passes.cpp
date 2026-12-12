@@ -56,8 +56,10 @@ public:
 class GraphPass {
     virtual std::size_t transform(const GraphData&, GraphRewriter&) const = 0;
     std::string name;
+    std::string action;
 protected:
-    explicit GraphPass(std::string name) : name{std::move(name)} {}
+    GraphPass(std::string name, std::string action)
+        : name{std::move(name)}, action{std::move(action)} {}
 public:
     virtual ~GraphPass() = default;
     Graph run(const Graph& graph, CompilationReport& report) const {
@@ -65,7 +67,7 @@ public:
         auto changed = transform(*graph.data, rewrite);
         Graph next{rewrite.finish()};
         GraphVerifier{}.verify(next);
-        report.passes.push_back({name, changed, graph.data->nodes.size(), next.data->nodes.size()});
+        report.passes.push_back({name, action, changed, graph.data->nodes.size(), next.data->nodes.size()});
         return next;
     }
 };
@@ -73,7 +75,7 @@ public:
 namespace {
 class ConstantFolding final : public GraphPass {
 public:
-    ConstantFolding() : GraphPass{"Constant folding"} {}
+    ConstantFolding() : GraphPass{"Constant folding", "folded"} {}
 private:
     std::size_t transform(const GraphData& g, GraphRewriter& rewrite) const override {
         std::size_t folded = 0;
@@ -109,7 +111,7 @@ struct ExpressionKey {
 
 class CSE final : public GraphPass {
 public:
-    CSE() : GraphPass{"CSE"} {}
+    CSE() : GraphPass{"CSE", "merged"} {}
 private:
     std::size_t transform(const GraphData& g, GraphRewriter& rewrite) const override {
         std::map<ExpressionKey, ValueId> known;
@@ -140,7 +142,7 @@ private:
 
 class DeadCodeElimination final : public GraphPass {
 public:
-    DeadCodeElimination() : GraphPass{"DCE"} {}
+    DeadCodeElimination() : GraphPass{"DCE", "removed"} {}
 private:
     std::size_t transform(const GraphData& g, GraphRewriter& rewrite) const override {
         std::vector<bool> live(g.nodes.size());
@@ -181,7 +183,7 @@ namespace minixla {
 std::string CompilationReport::format() const {
     std::ostringstream out;
     for (const auto& pass : passes) {
-        out << pass.name << ": " << pass.changed << " changed (" << pass.nodesBefore
+        out << pass.name << ": " << pass.changed << " " << pass.action << " (" << pass.nodesBefore
             << " -> " << pass.nodesAfter << " nodes)\n";
     }
     return out.str();

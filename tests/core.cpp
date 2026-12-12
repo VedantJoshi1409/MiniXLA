@@ -67,6 +67,10 @@ int main() {
     elementwise({1, -2, 4}, {3, 0, 6}, {2, -4, 8}, {1, 4, 16});
     elementwise(Tensor({2, 2}, {1, -2, 3, 4}), Tensor({2, 2}, {3, 0, 5, 6}),
                 Tensor({2, 2}, {2, -4, 6, 8}), Tensor({2, 2}, {1, 4, 9, 16}));
+    Tensor source({1, 2}, {3, 4});
+    Tensor moved = std::move(source);
+    check(source.spec().count() == source.size() && moved == Tensor({1, 2}, {3, 4}),
+          "moving a tensor broke the shape/data invariant");
     matrices();
     std::cout << "Core tensor checks passed\n";
 }

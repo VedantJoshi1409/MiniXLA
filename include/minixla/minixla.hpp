@@ -111,6 +111,7 @@ struct CompileOptions {
 
 struct PassReport {
     std::string name;
+    std::string action;
     std::size_t changed;
     std::size_t nodesBefore, nodesAfter;
 };
