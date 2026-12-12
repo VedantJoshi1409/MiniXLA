@@ -1,6 +1,7 @@
 #pragma once
 
 #include <minixla/minixla.hpp>
+#include <iosfwd>
 #include <span>
 #include <functional>
 #include <utility>
@@ -19,6 +20,7 @@ using Arguments = std::vector<std::reference_wrapper<const Tensor>>;
 enum class OpKind { Input, Constant, Add, Multiply, MatMul };
 
 struct Operation {
+    virtual void print(std::ostream& out) const = 0;
     virtual OpKind kindOf() const = 0;
     virtual std::unique_ptr<Operation> clone() const = 0;
     virtual Tensors evaluate(const Arguments& args, const Bindings& inputs) const = 0;
@@ -28,6 +30,7 @@ struct Operation {
 };
 
 struct Input final : Operation {
+    void print(std::ostream& out) const override;
     OpKind kindOf() const override { return OpKind::Input; }
     std::unique_ptr<Operation> clone() const override { return std::make_unique<Input>(*this); }
     std::string name;
@@ -40,6 +43,7 @@ struct Input final : Operation {
 };
 
 struct Constant final : Operation {
+    void print(std::ostream& out) const override;
     OpKind kindOf() const override { return OpKind::Constant; }
     std::unique_ptr<Operation> clone() const override { return std::make_unique<Constant>(*this); }
     Tensor data;
@@ -60,16 +64,19 @@ struct Elementwise : Operation {
 
 struct Add final : Elementwise {
     Add() : Elementwise{Kind::Add} {}
+    void print(std::ostream& out) const override;
     OpKind kindOf() const override { return OpKind::Add; }
     std::unique_ptr<Operation> clone() const override { return std::make_unique<Add>(*this); }
 };
 struct Multiply final : Elementwise {
     Multiply() : Elementwise{Kind::Multiply} {}
+    void print(std::ostream& out) const override;
     OpKind kindOf() const override { return OpKind::Multiply; }
     std::unique_ptr<Operation> clone() const override { return std::make_unique<Multiply>(*this); }
 };
 
 struct MatMul final : Operation {
+    void print(std::ostream& out) const override;
     OpKind kindOf() const override { return OpKind::MatMul; }
     std::unique_ptr<Operation> clone() const override { return std::make_unique<MatMul>(*this); }
     Tensors evaluate(const Arguments& args, const Bindings& inputs) const override;
@@ -88,6 +95,7 @@ struct GraphData {
     std::vector<Node> nodes;
     std::map<std::string, ValueId> outputs;
 
+    void verify() const;
     Specs operandSpecs(const Node& node, std::size_t limit) const;
     ValueId append(std::unique_ptr<Operation> op, std::vector<ValueId> operands);
 };

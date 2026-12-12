@@ -23,17 +23,18 @@ build/vector_add.o build/optimized_graph.o: build/%.o: examples/%.cpp | build
 build:
 	mkdir -p $@
 
-build/check build/passes build/core: build/%: tests/%.cpp $(library) | build
+build/check build/passes build/core build/inspection: build/%: tests/%.cpp $(library) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) $(LDFLAGS) $< $(library) $(LDLIBS) -o $@
 
-check: all build/check build/core build/passes
+check: all build/check build/core build/passes build/inspection
 	./build/vector_add
 	./build/optimized_graph
 	./build/check
 	./build/core
 	./build/passes
+	./build/inspection
 
 clean:
 	rm -rf build
 
--include $(objects:.o=.d) build/vector_add.d build/optimized_graph.d build/check.d build/core.d build/passes.d
+-include $(objects:.o=.d) build/vector_add.d build/optimized_graph.d build/check.d build/core.d build/passes.d build/inspection.d

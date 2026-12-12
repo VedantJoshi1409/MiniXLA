@@ -39,6 +39,7 @@ using NamedValues = std::map<std::string, Value>;
 class Graph {
     friend class GraphBuilder;
     friend class GraphVerifier;
+    friend std::string printGraph(const Graph&);
     friend class ReferenceInterpreter;
     friend class Lowerer;
     friend class detail::GraphPass;
@@ -84,6 +85,7 @@ struct ExecutionCounters {
     std::size_t additions = 0;
     std::size_t multiplications = 0;
     std::size_t stores = 0;
+    std::string format() const;
 };
 
 struct RunResult {
@@ -103,10 +105,14 @@ public:
     void accept(InstructionVisitor& visitor) const;
 };
 
+std::string printGraph(const Graph& graph);
+std::string printLoopIR(const Program& program);
+
 struct CompileOptions {
     bool constantFolding = true;
     bool cse = true;
     bool deadCodeElimination = true;
+    bool captureIR = false;
 };
 
 struct PassReport {
@@ -114,10 +120,12 @@ struct PassReport {
     std::string action;
     std::size_t changed;
     std::size_t nodesBefore, nodesAfter;
+    std::string graphIR;
 };
 
 struct CompilationReport {
     std::vector<PassReport> passes;
+    std::string originalIR, loweredIR;
     std::string format() const;
 };
 

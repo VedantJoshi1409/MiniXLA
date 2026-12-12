@@ -67,7 +67,7 @@ public:
         auto changed = transform(*graph.data, rewrite);
         Graph next{rewrite.finish()};
         GraphVerifier{}.verify(next);
-        report.passes.push_back({name, action, changed, graph.data->nodes.size(), next.data->nodes.size()});
+        report.passes.push_back({name, action, changed, graph.data->nodes.size(), next.data->nodes.size(), {}});
         return next;
     }
 };
@@ -163,15 +163,19 @@ private:
 
 class PassManager {
     std::vector<std::unique_ptr<GraphPass>> passes;
+    bool captureIR;
 public:
-    explicit PassManager(CompileOptions options) {
+    explicit PassManager(CompileOptions options) : captureIR{options.captureIR} {
         if (options.constantFolding) passes.push_back(std::make_unique<ConstantFolding>());
         if (options.cse) passes.push_back(std::make_unique<CSE>());
         if (options.deadCodeElimination) passes.push_back(std::make_unique<DeadCodeElimination>());
     }
     std::optional<Graph> run(const Graph& original, CompilationReport& report) const {
         std::optional<Graph> current;
-        for (const auto& pass : passes) current = pass->run(current ? *current : original, report);
+        for (const auto& pass : passes) {
+            current = pass->run(current ? *current : original, report);
+            if (captureIR) report.passes.back().graphIR = printGraph(*current);
+        }
         return current;
     }
 };
@@ -192,8 +196,10 @@ std::string CompilationReport::format() const {
 Program Compiler::compile(const Graph& graph, CompileOptions options, CompilationReport& report) const {
     GraphVerifier{}.verify(graph);
     CompilationReport completed;
+    if (options.captureIR) completed.originalIR = printGraph(graph);
     auto optimized = detail::PassManager{options}.run(graph, completed);
     Program program{Lowerer{}.lower(optimized ? *optimized : graph)};
+    if (options.captureIR) completed.loweredIR = printLoopIR(program);
     report = std::move(completed);
     return program;
 }

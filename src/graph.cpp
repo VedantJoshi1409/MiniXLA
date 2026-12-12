@@ -29,10 +29,10 @@ Specs MatMul::infer(std::span<const TensorSpec> inputs) const {
 Specs GraphData::operandSpecs(const Node& node, std::size_t limit) const {
     Specs specs;
     for (auto id : node.operands) {
-        // a forward edge could hide a cycle
-        if (id.producer >= limit || id.resultIndex >= nodes[id.producer].results.size()) {
-            throw std::invalid_argument("invalid graph dependency");
-        }
+        if (id.producer >= nodes.size() || id.resultIndex >= nodes[id.producer].results.size())
+            throw std::invalid_argument("missing dependency at node " + std::to_string(limit));
+        if (id.producer >= limit)
+            throw std::invalid_argument("cycle or forward dependency at node " + std::to_string(limit));
         specs.push_back(nodes[id.producer].results[id.resultIndex]);
     }
     return specs;
@@ -111,19 +111,23 @@ Graph GraphBuilder::build(const NamedValues& outputs) {
 }
 
 void GraphVerifier::verify(const Graph& graph) const {
-    if (!graph.data || graph.data->outputs.empty()) {
+    if (!graph.data) {
         throw std::invalid_argument("graph needs an output");
     }
-    const auto& data = *graph.data;
-    for (std::size_t i = 0; i < data.nodes.size(); ++i) {
-        const auto& node = data.nodes[i];
-        if (!node.operation || node.operation->infer(data.operandSpecs(node, i)) != node.results) {
+    graph.data->verify();
+}
+
+void detail::GraphData::verify() const {
+    if (outputs.empty()) throw std::invalid_argument("graph needs an output");
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        const auto& node = nodes[i];
+        if (!node.operation || node.operation->infer(operandSpecs(node, i)) != node.results) {
             throw std::invalid_argument("invalid node result shape");
         }
     }
-    for (const auto& [name, id] : data.outputs) {
-        if (id.producer >= data.nodes.size() ||
-            id.resultIndex >= data.nodes[id.producer].results.size()) {
+    for (const auto& [name, id] : outputs) {
+        if (id.producer >= nodes.size() ||
+            id.resultIndex >= nodes[id.producer].results.size()) {
             throw std::invalid_argument("invalid output '" + name + "'");
         }
     }

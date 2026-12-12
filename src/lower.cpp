@@ -20,15 +20,6 @@ void LoopIR::accept(InstructionVisitor& visitor) const {
     root.walk(visitor);
 }
 
-void LoopIR::validate() const {
-    bool hasOutput = false;
-    for (std::size_t i = 0; i < buffers.size(); ++i) {
-        if (buffers[i].id != i) throw std::logic_error("invalid buffer order");
-        if (!buffers[i].outputNames.empty()) hasOutput = true;
-    }
-    if (!hasOutput) throw std::logic_error("missing output buffer");
-}
-
 BufferId LoweringContext::declareBuffer(TensorSpec spec) {
     const auto id = ir.buffers.size();
     ir.buffers.push_back({id, spec, std::nullopt, std::nullopt, {}});
