@@ -77,8 +77,9 @@ Value GraphBuilder::input(std::string name, TensorSpec spec) {
     }
 }
 
-Value GraphBuilder::constant(Tensor dataValue) {
-    return {key, data->append(std::make_unique<detail::Constant>(std::move(dataValue)), {})};
+Value GraphBuilder::constant(const Tensor& dataValue) {
+    // moving the storage would let existing element references modify the graph
+    return {key, data->append(std::make_unique<detail::Constant>(dataValue), {})};
 }
 
 Value GraphBuilder::add(const Value& x, const Value& y) {

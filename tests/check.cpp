@@ -2,6 +2,7 @@
 #include <minixla/loop_ir.hpp>
 #include <stdexcept>
 #include <iostream>
+#include <utility>
 
 using namespace minixla;
 
@@ -52,6 +53,27 @@ void checkBindings(const auto& evaluate) {
     });
 }
 
+void checkConstantSnapshots() {
+    GraphBuilder builder;
+    Tensor matrix({1, 2}, {3, 4});
+    Tensor vector{5, 6};
+    const Results expected{{"matrix", matrix}, {"vector", vector}};
+    float& alias = matrix[0];
+    const auto m = builder.constant(std::move(matrix));
+    const auto v = builder.constant(vector);
+    vector[1] = 17;
+    const auto graph = builder.build({{"matrix", m}, {"vector", v}});
+
+    alias = 42;
+    const ReferenceInterpreter reference;
+    require(reference.evaluate(graph, {}) == expected, "constant changed before compilation");
+    const auto program = Compiler{}.compile(graph);
+    alias = -1;
+    require(reference.evaluate(graph, {}) == expected, "constant changed after compilation");
+    require(program.run({}).outputs == expected, "wrong compiled constants");
+    require(program.run({}).outputs == expected, "wrong constants on second run");
+}
+
 Graph buildSum() {
     GraphBuilder builder;
     const auto x = builder.input("x", {3});
@@ -62,6 +84,7 @@ Graph buildSum() {
 } // namespace
 
 int main() {
+    checkConstantSnapshots();
     {
         GraphBuilder literals;
         const Tensor scalar({}, {2});

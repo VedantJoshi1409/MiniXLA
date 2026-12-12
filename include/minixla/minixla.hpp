@@ -59,7 +59,7 @@ public:
     GraphBuilder();
     ~GraphBuilder();
     Value input(std::string name, TensorSpec spec);
-    Value constant(Tensor data);
+    Value constant(const Tensor& data);
     Value multiply(const Value& x, const Value& y);
     Value matmul(const Value& x, const Value& y);
     Value add(const Value& x, const Value& y);
