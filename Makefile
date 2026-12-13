@@ -7,7 +7,15 @@ clients := $(patsubst examples/%.cpp,build/%,$(wildcard examples/*.cpp))
 tests := build/check build/passes build/core build/inspection
 
 .PHONY: all clean check
-all: $(clients)
+all: $(clients) build/demo
+
+demo_objects := $(patsubst demo/%.cpp,build/demo_%.o,$(wildcard demo/*.cpp))
+
+build/demo: $(demo_objects) $(library)
+	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o $@
+
+build/demo_%.o: demo/%.cpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS) -c $< -o $@
 
 $(clients): build/%: build/%.o $(library)
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o $@
@@ -37,6 +45,8 @@ check: all $(tests)
 	./build/core
 	./build/passes
 	./build/inspection
+	./build/demo
+	sh tests/demo.sh
 
 clean:
 	rm -rf build
