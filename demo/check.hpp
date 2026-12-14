@@ -10,6 +10,7 @@ using examples::Fixture;
 
 struct Options {
     int number = 0;
+    std::string llvm;
     CompileOptions passes;
     bool ir = false, reports = false, counters = false, compare = false;
 };

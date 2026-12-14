@@ -1,5 +1,7 @@
 #include "check.hpp"
+#include <minixla/llvm.hpp>
 #include <charconv>
+#include <fstream>
 #include <string_view>
 
 namespace demo {
@@ -9,6 +11,12 @@ Observation Check::run(const Example& example, CompileOptions passes) {
     passes.captureIR = true;
     auto& report = result.report;
     const auto program = Compiler{}.compile(example.graph, passes, report);
+    if (!options.llvm.empty()) {
+        std::ofstream file{options.llvm};
+        file << emitLLVM(program).ir;
+        file.close();
+        if (!file) throw std::runtime_error("cannot write " + options.llvm);
+    }
     if (options.ir) {
         details << "\nOriginal\n" << report.originalIR;
         for (const auto& pass : report.passes)
@@ -64,7 +72,7 @@ static_assert(std::size(titles) == 47);
 
 void usage() {
     std::cout << "usage: build/demo [--check 1..47] [--ir] [--reports] [--counters] [--compare]\n"
-              << "                  [--no-fold] [--no-cse] [--no-dce]\n"
+              << "                  [--no-fold] [--no-cse] [--no-dce] [--llvm FILE.ll]\n"
               << "Pass switches configure checks 42-47. Earlier checks isolate fixed pipelines.\n";
 }
 
@@ -78,6 +86,9 @@ Options parse(int argc, char** argv) {
             auto [p, error] = std::from_chars(number.data(), end, options.number);
             if (error != std::errc{} || p != end || options.number < 1 || options.number > 47)
                 throw std::invalid_argument("expected a check number from 1 through 47");
+        } else if (arg == "--llvm" && i + 1 < argc) {
+            options.llvm = argv[++i];
+            if (!options.llvm.ends_with(".ll")) throw std::invalid_argument("expected a .ll file");
         } else if (arg == "--no-fold") options.passes.constantFolding = false;
         else if (arg == "--no-cse") options.passes.cse = false;
         else if (arg == "--no-dce") options.passes.deadCodeElimination = false;
@@ -87,6 +98,9 @@ Options parse(int argc, char** argv) {
         else if (arg == "--compare") options.compare = true;
         else throw std::invalid_argument("unknown or incomplete option " + std::string(arg));
     }
+    if (!options.llvm.empty() && (!options.number || options.number == 5 || options.number == 6 ||
+                                  options.number == 7 || options.number == 18))
+        throw std::invalid_argument("--llvm needs one executable --check");
     if (options.number && (options.number == 30 || options.number == 36 || options.number == 41))
         options.ir = true;
     return options;
