@@ -32,17 +32,29 @@ public:
         return result->append(std::move(op), std::move(args));
     }
 
-    void replace(std::size_t old, ValueId first) {
-        const auto& specs = result->nodes.at(first.producer).results;
-        if (source.nodes[old].results != specs) throw std::logic_error("rewrite changed result shapes");
+    void replace(std::size_t old, std::vector<ValueId> replacements) {
+        const auto& specs = source.nodes.at(old).results;
+        if (replacements.size() != specs.size() || !values.at(old).empty())
+            throw std::logic_error("invalid result mapping");
         for (std::size_t slot = 0; slot < specs.size(); ++slot) {
-            values[old].push_back({first.producer, slot});
+            const auto id = replacements[slot];
+            if (result->nodes.at(id.producer).results.at(id.resultIndex) != specs[slot])
+                throw std::logic_error("rewrite changed result shape");
         }
+        values[old] = std::move(replacements);
     }
 
     void copy(std::size_t old) {
         const auto& node = source.nodes[old];
-        replace(old, append(node.operation->clone(), operands(node)));
+        auto first = append(node.operation->clone(), operands(node));
+        std::vector<ValueId> copies;
+        for (std::size_t slot = 0; slot < node.results.size(); ++slot)
+            copies.push_back({first.producer, slot});
+        replace(old, std::move(copies));
+    }
+
+    void reuse(std::size_t old, std::size_t earlier) {
+        replace(old, values.at(earlier));
     }
 
     std::unique_ptr<GraphData> finish() {
@@ -89,9 +101,12 @@ private:
             // all current arithmetic ops are pure. leaves have no operands
             if (!literals.empty() && literals.size() == node.operands.size()) {
                 auto results = node.operation->evaluate(literals, {});
-                if (results.size() != 1) throw std::logic_error("expected one arithmetic result");
-                auto constant = std::make_unique<Constant>(std::move(results.front()));
-                rewrite.replace(i, rewrite.append(std::move(constant), {}));
+                std::vector<ValueId> constants;
+                for (auto& tensor : results) {
+                    auto op = std::make_unique<Constant>(std::move(tensor));
+                    constants.push_back(rewrite.append(std::move(op), {}));
+                }
+                rewrite.replace(i, std::move(constants));
                 ++folded;
             } else {
                 rewrite.copy(i);
@@ -114,7 +129,7 @@ public:
     CSE() : GraphPass{"CSE", "merged"} {}
 private:
     std::size_t transform(const GraphData& g, GraphRewriter& rewrite) const override {
-        std::map<ExpressionKey, ValueId> known;
+        std::map<ExpressionKey, std::size_t> known;
         std::size_t merged = 0;
         for (std::size_t i = 0; i < g.nodes.size(); ++i) {
             const auto& node = g.nodes[i];
@@ -123,17 +138,18 @@ private:
                 rewrite.copy(i);
                 continue;
             }
+            // result shapes include k for topk, even when just one result is live
             ExpressionKey key{kind, node.results, rewrite.operands(node), {}};
             if (const auto* constant = dynamic_cast<const Constant*>(node.operation.get())) {
                 for (const auto& value : constant->data.values())
                     key.bits.push_back(std::bit_cast<std::uint32_t>(value));
             }
             if (auto found = known.find(key); found != known.end()) {
-                rewrite.replace(i, found->second);
+                rewrite.reuse(i, found->second);
                 ++merged;
             } else {
                 rewrite.copy(i);
-                known.emplace(std::move(key), rewrite.translate({i, 0}));
+                known.emplace(std::move(key), i);
             }
         }
         return merged;

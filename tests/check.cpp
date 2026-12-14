@@ -30,6 +30,8 @@ struct Trace final : InstructionVisitor {
         require(op.op == ArithmeticOp::Add, "wrong arithmetic");
         steps += "add ";
     }
+    void visit(const IndexToFloat&) override { steps += "convert "; }
+    void visit(const CompareSwap&) override { steps += "compare-swap "; }
     void visit(const Store&) override { steps += "store"; }
 };
 

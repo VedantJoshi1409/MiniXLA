@@ -70,6 +70,15 @@ class LoopPrinter final : public InstructionVisitor {
                << (op.op == ArithmeticOp::Add ? " + " : " * ") << 't' << op.rhs << '\n';
     }
 
+    void visit(const IndexToFloat& cast) override {
+        line() << 't' << cast.result << " = float(i" << cast.index << ")\n";
+    }
+
+    void visit(const CompareSwap& op) override {
+        line() << "compare_swap (t" << op.first.score << ", t" << op.first.column << "), (t"
+               << op.second.score << ", t" << op.second.column << ") score desc, NaNs last, column asc\n";
+    }
+
     void visit(const Store& store) override {
         line() << "store t" << store.value << " -> ";
         address(store.target, store.offset);
@@ -91,7 +100,11 @@ std::string printGraph(const Graph& graph) {
     out << std::setprecision(std::numeric_limits<float>::max_digits10);
     for (std::size_t i = 0; i < graph.data->nodes.size(); ++i) {
         const auto& node = graph.data->nodes[i];
-        out << '%' << i << " = ";
+        for (std::size_t slot = 0; slot < node.results.size(); ++slot) {
+            if (slot) out << ", ";
+            value(out, {i, slot});
+        }
+        out << " = ";
         node.operation->print(out);
         for (auto id : node.operands) {
             out << ' ';
@@ -116,6 +129,8 @@ void detail::Constant::print(std::ostream& out) const {
 void detail::Add::print(std::ostream& out) const { out << "add"; }
 void detail::Multiply::print(std::ostream& out) const { out << "multiply"; }
 void detail::MatMul::print(std::ostream& out) const { out << "matmul"; }
+
+void detail::TopK::print(std::ostream& out) const { out << "topk k=" << k << " (scores, indices)"; }
 
 std::string printLoopIR(const Program& program) {
     return LoopPrinter{}.print(program);

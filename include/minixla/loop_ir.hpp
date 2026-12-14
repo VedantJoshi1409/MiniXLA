@@ -27,6 +27,8 @@ struct Load;
 struct BinaryOp;
 struct Store;
 struct Assign;
+struct IndexToFloat;
+struct CompareSwap;
 
 struct InstructionVisitor {
     virtual ~InstructionVisitor() = default;
@@ -36,6 +38,8 @@ struct InstructionVisitor {
     virtual void visit(const BinaryOp&) = 0;
     virtual void visit(const Assign&) = 0;
     virtual void visit(const Store&) = 0;
+    virtual void visit(const IndexToFloat&) = 0;
+    virtual void visit(const CompareSwap&) = 0;
 };
 
 struct Instruction {
@@ -72,6 +76,23 @@ struct Assign final : Instruction {
     LocalId target;
     float value;
     Assign(LocalId target, float value) : target{target}, value{value} {}
+    void accept(InstructionVisitor& visitor) const override { visitor.visit(*this); }
+};
+
+struct IndexToFloat final : Instruction {
+    LocalId index, result;
+    IndexToFloat(LocalId index, LocalId result) : index{index}, result{result} {}
+    void accept(InstructionVisitor& visitor) const override { visitor.visit(*this); }
+};
+
+struct RankedPair {
+    LocalId score, column;
+};
+
+// keep the higher score first, then the lower column. NaNs sort last
+struct CompareSwap final : Instruction {
+    RankedPair first, second;
+    CompareSwap(RankedPair first, RankedPair second) : first{first}, second{second} {}
     void accept(InstructionVisitor& visitor) const override { visitor.visit(*this); }
 };
 

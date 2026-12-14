@@ -108,6 +108,39 @@ class LLVMEmitter final : public InstructionVisitor {
         write(op.result, value);
     }
 
+    void visit(const IndexToFloat& cast) override {
+        auto value = temporary();
+        body << "  " << value << " = uitofp i64 %i" << cast.index << " to float\n";
+        write(cast.result, value);
+    }
+
+    std::string binary(const char* op, const std::string& x, const std::string& y) {
+        auto value = temporary();
+        body << "  " << value << " = " << op << ' ' << x << ", " << y << '\n';
+        return value;
+    }
+
+    void visit(const CompareSwap& op) override {
+        const auto a = op.first, b = op.second;
+        const auto x = read(a.score), y = read(b.score);
+        const auto i = read(a.column), j = read(b.column);
+        const auto nanX = binary("fcmp uno float", x, x);
+        const auto nanY = binary("fcmp uno float", y, y);
+        const auto tied = binary("or i1", binary("fcmp oeq float", x, y), binary("and i1", nanX, nanY));
+        const auto better = binary("or i1", binary("fcmp ogt float", y, x),
+                                   binary("and i1", nanX, binary("fcmp ord float", y, y)));
+        const auto swap = binary("or i1", better, binary("and i1", tied, binary("fcmp olt float", j, i)));
+        auto select = [&](LocalId target, const std::string& yes, const std::string& no) {
+            auto value = temporary();
+            body << "  " << value << " = select i1 " << swap << ", float " << yes << ", float " << no << '\n';
+            write(target, value);
+        };
+        select(a.score, y, x);
+        select(a.column, j, i);
+        select(b.score, x, y);
+        select(b.column, i, j);
+    }
+
     void visit(const Store& store) override {
         auto ptr = address(store.target, store.offset);
         auto value = read(store.value);

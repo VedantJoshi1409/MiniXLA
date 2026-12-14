@@ -26,6 +26,17 @@ Specs MatMul::infer(std::span<const TensorSpec> inputs) const {
     return {TensorSpec{inputs[0].extent(0), inputs[1].extent(1)}};
 }
 
+Specs TopK::infer(std::span<const TensorSpec> inputs) const {
+    if (inputs.size() != 1 || inputs[0].rank() != 2)
+        throw std::invalid_argument("topk needs a matrix");
+    const auto columns = inputs[0].extent(1);
+    if (!k || k > columns) throw std::invalid_argument("topk needs 1 <= k <= columns");
+    if (columns - 1 > (1u << 24))
+        throw std::invalid_argument("topk column index exceeds exact float range");
+    const TensorSpec shape{inputs[0].extent(0), k};
+    return {shape, shape};
+}
+
 Specs GraphData::operandSpecs(const Node& node, std::size_t limit) const {
     Specs specs;
     for (auto id : node.operands) {
@@ -92,6 +103,11 @@ Value GraphBuilder::multiply(const Value& x, const Value& y) {
 
 Value GraphBuilder::matmul(const Value& x, const Value& y) {
     return {key, data->append(std::make_unique<detail::MatMul>(), {resolve(x), resolve(y)})};
+}
+
+TopKResult GraphBuilder::topK(const Value& matrix, std::size_t k) {
+    auto first = data->append(std::make_unique<detail::TopK>(k), {resolve(matrix)});
+    return {{key, first}, {key, {first.producer, 1}}};
 }
 
 Graph GraphBuilder::build(const NamedValues& outputs) {

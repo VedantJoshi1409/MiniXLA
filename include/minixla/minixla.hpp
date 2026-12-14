@@ -34,6 +34,10 @@ class Value {
         : key{key}, id{id} {}
 };
 
+struct TopKResult {
+    Value scores, indices;
+};
+
 using NamedValues = std::map<std::string, Value>;
 
 class Graph {
@@ -64,6 +68,9 @@ public:
     Value multiply(const Value& x, const Value& y);
     Value matmul(const Value& x, const Value& y);
     Value add(const Value& x, const Value& y);
+    // [rows, k], 1 <= k <= columns. zero-based float indices are exact up to 2^24
+    // descending, NaNs last. ties (including signed zeros and NaNs) favour lower columns
+    TopKResult topK(const Value& matrix, std::size_t k);
     Graph build(const NamedValues& outputs);
 };
 

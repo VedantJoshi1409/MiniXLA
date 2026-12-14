@@ -1,5 +1,6 @@
 #include "bindings.hpp"
 #include "loop.hpp"
+#include <cmath>
 #include <stdexcept>
 #include <variant>
 
@@ -92,6 +93,21 @@ class LoopInterpreter final : public InstructionVisitor {
             ctx.local(op.result) = ctx.scalar(op.lhs) * ctx.scalar(op.rhs);
             ++ctx.counters.multiplications;
             break;
+        }
+    }
+
+    void visit(const IndexToFloat& cast) override {
+        ctx.local(cast.result) = static_cast<float>(ctx.index(cast.index));
+    }
+
+    void visit(const CompareSwap& op) override {
+        const auto a = op.first, b = op.second;
+        const float x = ctx.scalar(a.score), y = ctx.scalar(b.score);
+        const bool tied = x == y || (std::isnan(x) && std::isnan(y));
+        if (y > x || (std::isnan(x) && !std::isnan(y)) ||
+            (tied && ctx.scalar(b.column) < ctx.scalar(a.column))) {
+            std::swap(ctx.local(a.score), ctx.local(b.score));
+            std::swap(ctx.local(a.column), ctx.local(b.column));
         }
     }
 

@@ -17,7 +17,7 @@ using Specs = std::vector<TensorSpec>;
 using Tensors = std::vector<Tensor>;
 using Arguments = std::vector<std::reference_wrapper<const Tensor>>;
 
-enum class OpKind { Input, Constant, Add, Multiply, MatMul };
+enum class OpKind { Input, Constant, Add, Multiply, MatMul, TopK };
 
 struct Operation {
     virtual void print(std::ostream& out) const = 0;
@@ -80,6 +80,17 @@ struct MatMul final : Operation {
     OpKind kindOf() const override { return OpKind::MatMul; }
     std::unique_ptr<Operation> clone() const override { return std::make_unique<MatMul>(*this); }
     Tensors evaluate(const Arguments& args, const Bindings& inputs) const override;
+    void lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const override;
+    Specs infer(std::span<const TensorSpec> inputs) const override;
+};
+
+struct TopK final : Operation {
+    const std::size_t k;
+    explicit TopK(std::size_t k) : k{k} {}
+    void print(std::ostream& out) const override;
+    OpKind kindOf() const override { return OpKind::TopK; }
+    std::unique_ptr<Operation> clone() const override { return std::make_unique<TopK>(*this); }
+    Tensors evaluate(const Arguments& args, const Bindings&) const override;
     void lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const override;
     Specs infer(std::span<const TensorSpec> inputs) const override;
 };

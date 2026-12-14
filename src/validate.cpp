@@ -87,6 +87,17 @@ class LoopVerifier final : public InstructionVisitor {
         read(store.value);
     }
 
+    void visit(const IndexToFloat& cast) override {
+        if (maximum(cast.index) > (1u << 24)) throw std::logic_error("inexact float index");
+        define(cast.result);
+    }
+
+    void visit(const CompareSwap& op) override {
+        const std::set<LocalId> ids{op.first.score, op.first.column, op.second.score, op.second.column};
+        if (ids.size() != 4) throw std::logic_error("overlapping compare-swap operands");
+        for (auto id : ids) read(id);
+    }
+
     void visit(const Assign& assign) override { define(assign.target); }
 
     void visit(const BinaryOp& op) override {
