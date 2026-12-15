@@ -61,6 +61,16 @@ class LoopVerifier final : public InstructionVisitor {
     void visit(const ForLoop& loop) override {
         check(loop.index);
         if (bounds[loop.index] || defined[loop.index]) throw std::logic_error("reused loop index");
+        if (loop.tile) {
+            const auto [block, lane, width] = *loop.tile;
+            check(block);
+            check(lane);
+            if (!width || width > loop.end || !bounds[block] ||
+                *bounds[block] != 1 + (loop.end - 1) / width ||
+                lane == loop.index || bounds[lane] || defined[lane])
+                throw std::logic_error("invalid tiled loop");
+            bounds[lane] = width;
+        }
         bounds[loop.index] = loop.end;
         const bool outer = reachable;
         reachable = outer && loop.end != 0;
@@ -73,6 +83,7 @@ class LoopVerifier final : public InstructionVisitor {
         }
         reachable = outer;
         bounds[loop.index].reset();
+        if (loop.tile) bounds[loop.tile->lane].reset();
     }
 
     void visit(const Load& load) override {

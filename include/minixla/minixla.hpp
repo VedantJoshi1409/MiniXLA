@@ -100,6 +100,15 @@ struct RunResult {
     ExecutionCounters counters;
 };
 
+// per-run payloads. count each buffer once (inputs first, then named outputs)
+// result copies include aliases. locals are the interpreter's scalar and index slots
+struct MemoryUsage {
+    std::size_t inputBytes = 0, outputBytes = 0, constantBytes = 0;
+    std::size_t temporaryBytes = 0, localBytes = 0, resultBytes = 0;
+    std::size_t scratchBytes() const { return temporaryBytes + localBytes; }
+    std::string format() const;
+};
+
 class Program {
     friend class Compiler;
     std::unique_ptr<const detail::LoopIR> code;
@@ -108,6 +117,7 @@ public:
     ~Program();
     Program(Program&&) noexcept;
     Program& operator=(Program&&) noexcept;
+    MemoryUsage memory() const;
     RunResult run(const Bindings& inputs) const;
     void accept(InstructionVisitor& visitor) const;
 };
@@ -120,6 +130,8 @@ struct CompileOptions {
     bool cse = true;
     bool deadCodeElimination = true;
     bool captureIR = false;
+    bool fuseMatmulTopK = false;
+    std::size_t blockSize = 32; // candidate columns per block, 1 through 2^24 + 1
 };
 
 struct PassReport {
@@ -133,6 +145,7 @@ struct PassReport {
 struct CompilationReport {
     std::vector<PassReport> passes;
     std::string originalIR, loweredIR;
+    std::size_t topKCount = 0, fusedTopK = 0;
     std::string format() const;
 };
 

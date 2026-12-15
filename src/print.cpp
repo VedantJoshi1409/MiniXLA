@@ -48,8 +48,16 @@ class LoopPrinter final : public InstructionVisitor {
     }
 
     void visit(const ForLoop& loop) override {
-        line() << "for i" << loop.index << " in [0, " << loop.end << ") {\n";
-        ++depth;
+        if (loop.tile) {
+            const auto [block, lane, width] = *loop.tile;
+            line() << "for i" << loop.index << " in block i" << block << " of width " << width
+                   << " clipped to " << loop.end << " {\n";
+            ++depth;
+            line() << "i" << lane << " = i" << loop.index << " - i" << block << " * " << width << '\n';
+        } else {
+            line() << "for i" << loop.index << " in [0, " << loop.end << ") {\n";
+            ++depth;
+        }
         loop.body.walk(*this);
         --depth;
         line() << "}\n";
@@ -134,6 +142,14 @@ void detail::TopK::print(std::ostream& out) const { out << "topk k=" << k << " (
 
 std::string printLoopIR(const Program& program) {
     return LoopPrinter{}.print(program);
+}
+
+std::string MemoryUsage::format() const {
+    std::ostringstream out;
+    out << "bytes: inputs " << inputBytes << ", outputs " << outputBytes << ", constants "
+        << constantBytes << ", scratch " << scratchBytes() << " (buffers " << temporaryBytes
+        << " + locals " << localBytes << "), result copies " << resultBytes;
+    return out.str();
 }
 
 std::string ExecutionCounters::format() const {

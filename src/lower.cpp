@@ -86,11 +86,10 @@ void Elementwise::lower(const Buffers& args, const Buffers& out, LoweringContext
     ctx.emit(std::make_unique<ForLoop>(index, ctx.length(out.at(0)), std::move(body)));
 }
 
-void MatMul::lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const {
-    const auto rows = ctx.shape(args[0]).extent(0);
+LocalId emitDot(Block& cell, LoweringContext& ctx, const Buffers& args, LocalId row, LocalId col) {
     const auto inner = ctx.shape(args[0]).extent(1);
     const auto cols = ctx.shape(args[1]).extent(1);
-    const auto row = ctx.local(), col = ctx.local(), k = ctx.local();
+    const auto k = ctx.local();
     const auto a = ctx.local(), b = ctx.local(), product = ctx.local(), acc = ctx.local();
 
     Block dot;
@@ -100,9 +99,16 @@ void MatMul::lower(const Buffers& args, const Buffers& out, LoweringContext& ctx
     dot.emit(std::make_unique<BinaryOp>(ArithmeticOp::Add, acc, product, acc));
 
     // reset the accumulator for each cell, including empty dot products
-    Block cell;
     cell.emit(std::make_unique<Assign>(acc, 0.0f));
     cell.emit(std::make_unique<ForLoop>(k, inner, std::move(dot)));
+    return acc;
+}
+
+void MatMul::lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) const {
+    const auto rows = ctx.shape(args[0]).extent(0), cols = ctx.shape(args[1]).extent(1);
+    const auto row = ctx.local(), col = ctx.local();
+    Block cell;
+    auto acc = emitDot(cell, ctx, args, row, col);
     cell.emit(std::make_unique<Store>(out[0], Index{row, cols, col}, acc));
 
     Block rowBody;
@@ -110,22 +116,49 @@ void MatMul::lower(const Buffers& args, const Buffers& out, LoweringContext& ctx
     ctx.emit(std::make_unique<ForLoop>(row, rows, std::move(rowBody)));
 }
 
+// decide before allocating buffers. named outputs count as uses too
+static std::vector<bool> fusedProducts(const GraphData& graph) {
+    std::vector<std::size_t> uses(graph.nodes.size());
+    for (const auto& node : graph.nodes)
+        for (auto id : node.operands) ++uses[id.producer];
+    for (const auto& [name, id] : graph.outputs) ++uses[id.producer];
+
+    std::vector<bool> fused(graph.nodes.size());
+    for (const auto& node : graph.nodes) {
+        if (node.operation->kindOf() != OpKind::TopK) continue;
+        const auto source = node.operands.front().producer;
+        fused[source] = uses[source] == 1 && graph.nodes[source].operation->kindOf() == OpKind::MatMul;
+    }
+    return fused;
+}
+
 } // namespace detail
 
-detail::LoopIR Lowerer::lower(const Graph& graph) const {
+detail::LoopIR Lowerer::lower(const Graph& graph, CompileOptions options, CompilationReport& report) const {
     GraphVerifier{}.verify(graph);
     detail::LoweringContext ctx;
-    // map each (producer, result idx) to one buffer, even for shared uses
-    std::vector<detail::Buffers> buffers;
-    for (const auto& node : graph.data->nodes) {
+    const auto& nodes = graph.data->nodes;
+    const auto fused = options.fuseMatmulTopK ? detail::fusedProducts(*graph.data)
+                                             : std::vector<bool>(nodes.size());
+    std::vector<detail::Buffers> buffers(nodes.size());
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        if (fused[i]) continue;
+        const auto& node = nodes[i];
+        const bool topK = node.operation->kindOf() == detail::OpKind::TopK;
+        if (topK) ++report.topKCount;
+        const bool combine = topK && fused[node.operands.front().producer];
+        const auto& source = combine ? nodes[node.operands.front().producer] : node;
         detail::Buffers args;
-        for (auto id : node.operands) {
+        for (auto id : source.operands)
             args.push_back(buffers.at(id.producer).at(id.resultIndex));
-        }
-        detail::Buffers out;
+        auto& out = buffers[i];
         for (auto spec : node.results) out.push_back(ctx.declareBuffer(spec));
-        node.operation->lower(args, out, ctx);
-        buffers.push_back(std::move(out));
+        if (combine) {
+            detail::lowerFusedTopK(args, out, ctx, options.blockSize);
+            ++report.fusedTopK;
+        } else {
+            node.operation->lower(args, out, ctx);
+        }
     }
 
     for (const auto& [name, id] : graph.data->outputs) {

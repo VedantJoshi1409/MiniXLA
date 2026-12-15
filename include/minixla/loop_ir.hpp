@@ -54,14 +54,20 @@ public:
     void walk(InstructionVisitor& visitor) const;
 };
 
+// a tiled loop visits one block of global indices. lane starts at zero in each block
+struct Tile {
+    LocalId block, lane;
+    std::size_t width;
+};
+
 struct ForLoop final : Instruction {
     LocalId index;
     std::size_t end;
     Block body;
+    std::optional<Tile> tile;
 
-    // fixed bounds for now, starting at zero with unit stride
-    ForLoop(LocalId index, std::size_t end, Block body)
-        : index{index}, end{end}, body{std::move(body)} {}
+    ForLoop(LocalId index, std::size_t end, Block body, std::optional<Tile> tile = {})
+        : index{index}, end{end}, body{std::move(body)}, tile{tile} {}
     void accept(InstructionVisitor& visitor) const override { visitor.visit(*this); }
 };
 

@@ -1,5 +1,6 @@
 #include "bindings.hpp"
 #include "loop.hpp"
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <variant>
@@ -16,11 +17,12 @@ public:
     const Tensor& contents() const { return values; }
 };
 
+using Local = std::variant<std::monostate, std::size_t, float>;
+
 // all mutable storage belongs to this run
 class ExecutionContext {
     const detail::LoopIR& ir;
     std::vector<Buffer> buffers;
-    using Local = std::variant<std::monostate, std::size_t, float>;
     std::vector<Local> locals;
 public:
     ExecutionCounters counters;
@@ -69,7 +71,13 @@ class LoopInterpreter final : public InstructionVisitor {
     }
 
     void visit(const ForLoop& loop) override {
-        for (std::size_t i = 0; i < loop.end; ++i) {
+        std::size_t begin = 0, end = loop.end;
+        if (loop.tile) {
+            begin = ctx.index(loop.tile->block) * loop.tile->width;
+            end = std::min(end, begin + loop.tile->width);
+        }
+        for (std::size_t i = begin; i < end; ++i) {
+            if (loop.tile) ctx.local(loop.tile->lane) = i - begin;
             ctx.local(loop.index) = i;
             loop.body.walk(*this);
         }
@@ -124,6 +132,21 @@ public:
 };
 
 } // namespace
+
+MemoryUsage Program::memory() const {
+    if (!code) throw std::logic_error("empty program");
+    MemoryUsage usage;
+    usage.localBytes = code->localCount * sizeof(Local);
+    for (const auto& decl : code->buffers) {
+        const auto bytes = decl.spec.count() * sizeof(float);
+        if (decl.inputName) usage.inputBytes += bytes;
+        else if (!decl.outputNames.empty()) usage.outputBytes += bytes;
+        else if (decl.initializer) usage.constantBytes += bytes;
+        else usage.temporaryBytes += bytes;
+        usage.resultBytes += bytes * decl.outputNames.size();
+    }
+    return usage;
+}
 
 RunResult Program::run(const Bindings& inputs) const {
     if (!code) throw std::logic_error("empty program");

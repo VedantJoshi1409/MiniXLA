@@ -5,7 +5,7 @@ FLAGS = -std=c++20 -Wall -Wextra -Wpedantic -MMD -MP
 objects := $(patsubst src/%.cpp,build/%.o,$(wildcard src/*.cpp))
 library := build/libminixla.a
 clients := $(patsubst examples/%.cpp,build/%,$(wildcard examples/*.cpp))
-tests := build/check build/passes build/core build/inspection build/ranking
+tests := build/check build/passes build/core build/inspection build/ranking build/fusion
 
 .PHONY: all clean check
 all: $(clients) build/demo
@@ -47,6 +47,7 @@ check: all $(tests)
 	./build/passes
 	./build/inspection
 	./build/ranking
+	./build/fusion
 	./build/demo
 	sh tests/demo.sh
 

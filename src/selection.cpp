@@ -1,5 +1,6 @@
 #include "graph.hpp"
 #include "loop.hpp"
+#include <algorithm>
 #include <limits>
 
 namespace minixla::detail {
@@ -49,4 +50,29 @@ void TopK::lower(const Buffers& args, const Buffers& out, LoweringContext& ctx) 
     ctx.emit(std::make_unique<ForLoop>(row, rows, std::move(query)));
 }
 
-} // namespace minixla
+void lowerFusedTopK(const Buffers& args, const Buffers& out, LoweringContext& ctx, std::size_t width) {
+    const auto rows = ctx.shape(args[0]).extent(0), cols = ctx.shape(args[1]).extent(1);
+    width = std::min(width, cols);
+    const auto scratch = ctx.declareBuffer({width});
+    const auto row = ctx.local(), block = ctx.local();
+    Block query, tile;
+    initializeRanks(query, ctx, row, out);
+
+    // one score block is reused across all queries and candidate blocks
+    const auto col = ctx.local(), lane = ctx.local();
+    Block cell;
+    auto acc = emitDot(cell, ctx, args, row, col);
+    cell.emit(std::make_unique<Store>(scratch, Index{std::nullopt, 0, lane}, acc));
+    tile.emit(std::make_unique<ForLoop>(col, cols, std::move(cell), Tile{block, lane, width}));
+
+    const auto candidate = ctx.local(), slot = ctx.local(), score = ctx.local();
+    Block select;
+    select.emit(std::make_unique<Load>(scratch, Index{std::nullopt, 0, slot}, score));
+    insertCandidate(select, ctx, row, candidate, score, out);
+    tile.emit(std::make_unique<ForLoop>(candidate, cols, std::move(select), Tile{block, slot, width}));
+
+    query.emit(std::make_unique<ForLoop>(block, (cols + width - 1) / width, std::move(tile)));
+    ctx.emit(std::make_unique<ForLoop>(row, rows, std::move(query)));
+}
+
+} // namespace minixla::detail

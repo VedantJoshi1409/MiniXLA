@@ -28,4 +28,8 @@ public:
     LoopIR finish();
 };
 
+LocalId emitDot(Block& cell, LoweringContext& ctx, const std::vector<BufferId>& args, LocalId row, LocalId col);
+void lowerFusedTopK(const std::vector<BufferId>& args, const std::vector<BufferId>& out,
+                    LoweringContext& ctx, std::size_t width);
+
 } // namespace minixla::detail

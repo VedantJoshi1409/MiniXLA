@@ -75,14 +75,27 @@ class LLVMEmitter final : public InstructionVisitor {
 
     void visit(const ForLoop& loop) override {
         const auto i = loop.index;
+        std::string begin = "0", end = std::to_string(loop.end);
+        if (loop.tile) {
+            const auto width = std::to_string(loop.tile->width);
+            begin = binary("mul i64", "%i" + std::to_string(loop.tile->block), width);
+            auto limit = binary("add i64", begin, width);
+            auto partial = binary("icmp ult i64", end, limit);
+            auto clipped = temporary();
+            body << "  " << clipped << " = select i1 " << partial << ", i64 " << end
+                 << ", i64 " << limit << '\n';
+            end = clipped;
+        }
         // explicit entry and latch blocks keep phi predecessors stable under nesting
         body << "  br label %start" << i << "\nstart" << i << ":\n"
              << "  br label %test" << i << "\ntest" << i << ":\n"
-             << "  %i" << i << " = phi i64 [ 0, %start" << i
+             << "  %i" << i << " = phi i64 [ " << begin << ", %start" << i
              << " ], [ %next" << i << ", %latch" << i << " ]\n"
-             << "  %more" << i << " = icmp ult i64 %i" << i << ", " << loop.end << '\n'
+             << "  %more" << i << " = icmp ult i64 %i" << i << ", " << end << '\n'
              << "  br i1 %more" << i << ", label %body" << i << ", label %end" << i << '\n'
              << "body" << i << ":\n";
+        if (loop.tile)
+            body << "  %i" << loop.tile->lane << " = sub i64 %i" << i << ", " << begin << '\n';
         loop.body.walk(*this);
         body << "  br label %latch" << i << "\nlatch" << i << ":\n"
              << "  %next" << i << " = add i64 %i" << i << ", 1\n"

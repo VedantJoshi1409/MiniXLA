@@ -84,6 +84,8 @@ struct MatMul final : Operation {
     Specs infer(std::span<const TensorSpec> inputs) const override;
 };
 
+inline constexpr std::size_t maxColumns = (1u << 24) + 1;
+
 struct TopK final : Operation {
     const std::size_t k;
     explicit TopK(std::size_t k) : k{k} {}
@@ -116,6 +118,6 @@ struct GraphData {
 namespace minixla {
 class Lowerer {
 public:
-    detail::LoopIR lower(const Graph& graph) const;
+    detail::LoopIR lower(const Graph& graph, CompileOptions options, CompilationReport& report) const;
 };
 }

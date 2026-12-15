@@ -31,7 +31,7 @@ Specs TopK::infer(std::span<const TensorSpec> inputs) const {
         throw std::invalid_argument("topk needs a matrix");
     const auto columns = inputs[0].extent(1);
     if (!k || k > columns) throw std::invalid_argument("topk needs 1 <= k <= columns");
-    if (columns - 1 > (1u << 24))
+    if (columns > maxColumns)
         throw std::invalid_argument("topk column index exceeds exact float range");
     const TensorSpec shape{inputs[0].extent(0), k};
     return {shape, shape};

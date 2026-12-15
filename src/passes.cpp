@@ -206,15 +206,18 @@ std::string CompilationReport::format() const {
         out << pass.name << ": " << pass.changed << " " << pass.action << " (" << pass.nodesBefore
             << " -> " << pass.nodesAfter << " nodes)\n";
     }
+    if (topKCount) out << "Matmul + TopK: " << fusedTopK << " of " << topKCount << " fused\n";
     return out.str();
 }
 
 Program Compiler::compile(const Graph& graph, CompileOptions options, CompilationReport& report) const {
     GraphVerifier{}.verify(graph);
+    if (!options.blockSize || options.blockSize > detail::maxColumns)
+        throw std::invalid_argument("block size must be between 1 and 16777217");
     CompilationReport completed;
     if (options.captureIR) completed.originalIR = printGraph(graph);
     auto optimized = detail::PassManager{options}.run(graph, completed);
-    Program program{Lowerer{}.lower(optimized ? *optimized : graph)};
+    Program program{Lowerer{}.lower(optimized ? *optimized : graph, options, completed)};
     if (options.captureIR) completed.loweredIR = printLoopIR(program);
     report = std::move(completed);
     return program;
