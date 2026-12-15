@@ -6,11 +6,12 @@
 
 namespace demo {
 
-Observation Check::run(const Example& example, CompileOptions passes) {
+Observation Check::run(const Example& example, CompileOptions passes, bool showData) {
     Observation result;
     passes.captureIR = true;
     auto& report = result.report;
     const auto program = Compiler{}.compile(example.graph, passes, report);
+    result.memory = program.memory();
     if (!options.llvm.empty()) {
         std::ofstream file{options.llvm};
         file << emitLLVM(program).ir;
@@ -24,16 +25,18 @@ Observation Check::run(const Example& example, CompileOptions passes) {
         details << "Lowered\n" << report.loweredIR;
     }
     if (options.reports)
-        details << '\n' << (report.passes.empty() ? "No passes\n" : report.format());
+        details << '\n' << (report.passes.empty() ? "No passes\n" : "") << report.format();
+    if (options.memory && showData) details << '\n' << result.memory.format();
 
     for (const auto& fixture : example.runs) {
-        if (!fixture.inputs.empty() && (example.runs.size() > 1 || options.number))
+        if (showData && !fixture.inputs.empty() && (example.runs.size() > 1 || options.number))
             details << (options.number ? "\n  " : " | ") << examples::describe(fixture.inputs);
         auto actual = program.run(fixture.inputs);
         auto reference = ReferenceInterpreter{}.evaluate(example.graph, fixture.inputs);
         result.counters = actual.counters;
         const auto expected = examples::describe(fixture.expected);
-        expect(expected, examples::describe(actual.outputs));
+        if (showData || actual.outputs != fixture.expected)
+            expect(expected, examples::describe(actual.outputs));
         if (options.compare || reference != actual.outputs)
             details << " | reference " << examples::describe(reference);
         if (options.counters) details << " | " << actual.counters.format();
@@ -66,14 +69,17 @@ constexpr std::string_view titles[] = {
     "Shared CSE replacement", "Distinct expressions", "Scalar fold", "Tensor fold",
     "Cascading folds", "Pass interaction",
     "Vector arithmetic", "Matrix with bias", "Branched graph", "Two-layer network",
-    "Pass selection", "Program reuse"
+    "Pass selection", "Program reuse",
+    "TopK cutoff tie (column 0 beats 3 and 4)", "Blockwise matmul and TopK",
+    "Scoring storage", "Full matrix and ranked results"
 };
-static_assert(std::size(titles) == 47);
+static_assert(std::size(titles) == 51);
 
 void usage() {
-    std::cout << "usage: build/demo [--check 1..47] [--ir] [--reports] [--counters] [--compare]\n"
-              << "                  [--no-fold] [--no-cse] [--no-dce] [--llvm FILE.ll]\n"
-              << "Pass switches configure checks 42-47. Earlier checks isolate fixed pipelines.\n";
+    std::cout << "usage: build/demo [--check 1..51 | --core | --extension] [--ir] [--reports]\n"
+              << "  [--compare] [--counters] [--memory] [--no-fold] [--no-cse] [--no-dce]\n"
+              << "  [--fuse | --no-fuse] [--block-size N] [--llvm FILE.ll]\n"
+              << "Passes apply from 42. Fusion defaults on for 49 and 51. Check 50 runs both.\n";
 }
 
 Options parse(int argc, char** argv) {
@@ -84,31 +90,44 @@ Options parse(int argc, char** argv) {
             std::string_view number{argv[++i]};
             auto end = number.data() + number.size();
             auto [p, error] = std::from_chars(number.data(), end, options.number);
-            if (error != std::errc{} || p != end || options.number < 1 || options.number > 47)
-                throw std::invalid_argument("expected a check number from 1 through 47");
+            if (error != std::errc{} || p != end || options.number < 1 || options.number > 51)
+                throw std::invalid_argument("expected a check number from 1 through 51");
+        } else if (arg == "--block-size" && i + 1 < argc) {
+            std::string_view number{argv[++i]};
+            auto end = number.data() + number.size();
+            auto [p, error] = std::from_chars(number.data(), end, options.passes.blockSize);
+            if (error != std::errc{} || p != end || !options.passes.blockSize)
+                throw std::invalid_argument("expected a positive block size");
         } else if (arg == "--llvm" && i + 1 < argc) {
             options.llvm = argv[++i];
             if (!options.llvm.ends_with(".ll")) throw std::invalid_argument("expected a .ll file");
         } else if (arg == "--no-fold") options.passes.constantFolding = false;
         else if (arg == "--no-cse") options.passes.cse = false;
         else if (arg == "--no-dce") options.passes.deadCodeElimination = false;
+        else if (arg == "--fuse") options.fusion = true;
+        else if (arg == "--no-fuse") options.fusion = false;
+        else if (arg == "--core") options.coreOnly = true;
+        else if (arg == "--extension") options.extensionOnly = true;
+        else if (arg == "--memory") options.memory = true;
         else if (arg == "--ir") options.ir = true;
         else if (arg == "--reports") options.reports = true;
         else if (arg == "--counters") options.counters = true;
         else if (arg == "--compare") options.compare = true;
         else throw std::invalid_argument("unknown or incomplete option " + std::string(arg));
     }
+    if ((options.coreOnly && options.extensionOnly) || (options.number && (options.coreOnly || options.extensionOnly)))
+        throw std::invalid_argument("select one of --core, --extension or --check");
     if (!options.llvm.empty() && (!options.number || options.number == 5 || options.number == 6 ||
-                                  options.number == 7 || options.number == 18))
+                                  options.number == 7 || options.number == 18 || options.number == 50))
         throw std::invalid_argument("--llvm needs one executable --check");
-    if (options.number && (options.number == 30 || options.number == 36 || options.number == 41))
+    if (options.number == 30 || options.number == 36 || options.number == 41 || options.number == 49)
         options.ir = true;
     return options;
 }
 
 int run(const Options& options) {
     int passed = 0, total = 0;
-    for (int n = 1; n <= 47; ++n) {
+    for (int n = options.extensionOnly ? 48 : 1; n <= (options.coreOnly ? 47 : 51); ++n) {
         if (options.number && n != options.number) continue;
         if (!options.number) {
             switch (n) {
@@ -118,6 +137,7 @@ int run(const Options& options) {
             case 25: std::cout << "\nCompilation\n"; break;
             case 32: std::cout << "\nOptimization\n"; break;
             case 42: std::cout << "\nExamples and reuse\n"; break;
+            case 48: std::cout << "\nRetrieval\n"; break;
             }
         }
         ++total;
@@ -126,7 +146,8 @@ int run(const Options& options) {
         try {
             if (n <= 31) core(n, check);
             else if (n <= 41) optimization(n, check);
-            else clients(n, check, options.passes);
+            else if (n <= 47) clients(n, check, options.passes);
+            else retrieval(n, check, options);
             if (check.show(n, title)) ++passed;
         } catch (const std::exception& error) {
             std::cerr << n << " FAIL " << title << " | " << error.what() << '\n';

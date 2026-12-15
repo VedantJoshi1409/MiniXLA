@@ -20,8 +20,8 @@ inline std::string describe(const Results& outputs) {
     return text.str();
 }
 
-inline int run(const Example& example) {
-    auto program = Compiler{}.compile(example.graph);
+inline int run(const Example& example, CompileOptions options = {}) {
+    auto program = Compiler{}.compile(example.graph, options);
     for (const auto& fixture : example.runs) {
         auto reference = ReferenceInterpreter{}.evaluate(example.graph, fixture.inputs);
         auto actual = program.run(fixture.inputs);

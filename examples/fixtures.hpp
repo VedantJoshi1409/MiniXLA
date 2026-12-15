@@ -68,4 +68,26 @@ inline Example network() {
     return {b.build({{"H", h}, {"Y", y}}), {first, second}};
 }
 
+inline Example retrieval(bool returnMatrix = false) {
+    GraphBuilder b;
+    auto queries = b.input("queries", {2, 2});
+    auto candidates = b.input("candidates", {2, 5});
+    auto matrix = b.matmul(queries, candidates);
+    auto [scores, indices] = b.topK(matrix, 2);
+    NamedValues outputs{{"scores", scores}, {"indices", indices}};
+
+    // columns 0, 3 and 4 tie for second place in the first query
+    const Tensor data({2, 5}, {3, 5, 1, 3, 3, -1, -5, 2, 2, -1});
+    Fixture first{{{"queries", Tensor({2, 2}, {1, 0, 0, 1})}, {"candidates", data}},
+                  {{"scores", Tensor({2, 2}, {5, 3, 2, 2})}, {"indices", Tensor({2, 2}, {1, 0, 2, 3})}}};
+    Fixture second{{{"queries", Tensor({2, 2}, {-1, 0, 1, 1})}, {"candidates", data}},
+                   {{"scores", Tensor({2, 2}, {-1, -3, 5, 3})}, {"indices", Tensor({2, 2}, {2, 0, 3, 2})}}};
+    if (returnMatrix) {
+        outputs.emplace("matrix", matrix);
+        first.expected.emplace("matrix", data);
+        second.expected.emplace("matrix", Tensor({2, 5}, {-3, -5, -1, -3, -3, 2, 0, 3, 5, 2}));
+    }
+    return {b.build(outputs), {first, second}};
+}
+
 } // namespace examples

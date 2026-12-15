@@ -42,6 +42,7 @@ check: all $(tests)
 	./build/matrix_bias
 	./build/optimized_graph
 	./build/network
+	./build/retrieval
 	./build/check
 	./build/core
 	./build/passes
