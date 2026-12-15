@@ -54,7 +54,7 @@ check: all $(tests)
 
 .PHONY: check-llvm
 check-llvm: build/demo build/native.o
-	@set -e; for n in 42 43 44 47; do \
+	@set -e; for n in 42 43 44 47 48 49 51; do \
 		./build/demo --check $$n --llvm build/$$n.ll; \
 		$(CLANG) -Wno-override-module -O2 -c build/$$n.ll -o build/ir_$$n.o; \
 		$(CXX) $(LDFLAGS) build/native.o build/ir_$$n.o $(library) $(LDLIBS) -o build/native_$$n; \
