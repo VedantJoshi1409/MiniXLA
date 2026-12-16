@@ -1,5 +1,11 @@
-#include "loop.hpp"
-#include <stdexcept>
+module minixla;
+import :loop;
+import <cstddef>;
+import <optional>;
+import <set>;
+import <stdexcept>;
+import <string>;
+import <vector>;
 
 namespace minixla::detail {
 namespace {

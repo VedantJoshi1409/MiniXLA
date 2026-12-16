@@ -1,6 +1,8 @@
-#include <minixla/llvm.hpp>
-#include <iostream>
-#include <stdexcept>
+import minixla;
+import minixla.llvm;
+import <cstddef>;
+import <iostream>;
+import <stdexcept>;
 
 using namespace minixla;
 

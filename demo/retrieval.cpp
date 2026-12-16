@@ -1,5 +1,11 @@
-#include "check.hpp"
-#include <algorithm>
+module demo;
+import minixla;
+import examples;
+import <algorithm>;
+import <cstddef>;
+import <stdexcept>;
+import <string>;
+import <utility>;
 
 namespace demo {
 namespace {

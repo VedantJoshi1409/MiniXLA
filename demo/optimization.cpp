@@ -1,4 +1,8 @@
-#include "check.hpp"
+module demo;
+import minixla;
+import examples;
+import <cstddef>;
+import <string>;
 
 namespace demo {
 namespace {

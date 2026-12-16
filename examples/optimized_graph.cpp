@@ -1,4 +1,7 @@
-#include "run.hpp"
+import minixla;
+import examples;
+import <exception>;
+import <iostream>;
 
 using namespace minixla;
 

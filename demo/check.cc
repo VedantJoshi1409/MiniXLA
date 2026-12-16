@@ -1,10 +1,12 @@
-#pragma once
+export module demo;
+import minixla;
+import examples;
+import <optional>;
+import <sstream>;
+import <stdexcept>;
+import <string>;
 
-#include "../examples/run.hpp"
-#include <optional>
-#include <stdexcept>
-
-namespace demo {
+export namespace demo {
 using namespace minixla;
 using examples::Example;
 using examples::Fixture;

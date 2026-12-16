@@ -1,4 +1,6 @@
-#include "run.hpp"
+import examples;
+import <exception>;
+import <iostream>;
 
 int main() try {
     return examples::run(examples::bias());

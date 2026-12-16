@@ -1,10 +1,14 @@
-#pragma once
-
-#include <minixla/minixla.hpp>
-#include <iosfwd>
-#include <span>
-#include <functional>
-#include <utility>
+module minixla:graph;
+import minixla;
+import <cstddef>;
+import <functional>;
+import <iosfwd>;
+import <map>;
+import <memory>;
+import <span>;
+import <string>;
+import <utility>;
+import <vector>;
 
 namespace minixla::detail {
 

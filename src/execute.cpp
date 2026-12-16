@@ -1,9 +1,12 @@
-#include "bindings.hpp"
-#include "loop.hpp"
-#include <algorithm>
-#include <cmath>
-#include <stdexcept>
-#include <variant>
+module minixla;
+import :loop;
+import <algorithm>;
+import <cmath>;
+import <cstddef>;
+import <stdexcept>;
+import <utility>;
+import <variant>;
+import <vector>;
 
 namespace minixla {
 namespace {

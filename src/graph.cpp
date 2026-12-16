@@ -1,5 +1,13 @@
-#include "graph.hpp"
-#include <stdexcept>
+module minixla;
+import :graph;
+import <cstddef>;
+import <map>;
+import <memory>;
+import <span>;
+import <stdexcept>;
+import <string>;
+import <utility>;
+import <vector>;
 
 namespace minixla {
 namespace detail {

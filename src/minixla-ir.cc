@@ -1,14 +1,13 @@
-#pragma once
+export module minixla:ir;
+import minixla.tensor;
+import <cstddef>;
+export import <memory>;
+export import <optional>;
+import <string>;
+import <utility>;
+import <vector>;
 
-#include "tensor.hpp"
-#include <cstddef>
-#include <memory>
-#include <optional>
-#include <string>
-#include <utility>
-#include <vector>
-
-namespace minixla {
+export namespace minixla {
 
 using BufferId = std::size_t;
 using LocalId = std::size_t;

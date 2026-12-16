@@ -1,8 +1,11 @@
-#include <minixla/minixla.hpp>
-#include <bit>
-#include <cstdint>
-#include <iostream>
-#include <stdexcept>
+import minixla;
+import <bit>;
+import <cstddef>;
+import <cstdint>;
+import <iostream>;
+import <stdexcept>;
+import <string>;
+import <vector>;
 
 using namespace minixla;
 

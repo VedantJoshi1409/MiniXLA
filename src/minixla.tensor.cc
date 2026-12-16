@@ -1,13 +1,12 @@
-#pragma once
+export module minixla.tensor;
+import <array>;
+import <compare>;
+import <cstddef>;
+export import <initializer_list>;
+export import <string>;
+export import <vector>;
 
-#include <array>
-#include <compare>
-#include <cstddef>
-#include <initializer_list>
-#include <string>
-#include <vector>
-
-namespace minixla {
+export namespace minixla {
 
 class TensorSpec {
     std::array<std::size_t, 2> dims{};

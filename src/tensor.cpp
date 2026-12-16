@@ -1,8 +1,12 @@
-#include <minixla/tensor.hpp>
-#include <algorithm>
-#include <limits>
-#include <stdexcept>
-#include <utility>
+module minixla.tensor;
+import <algorithm>;
+import <cstddef>;
+import <initializer_list>;
+import <limits>;
+import <stdexcept>;
+import <string>;
+import <utility>;
+import <vector>;
 
 namespace minixla {
 

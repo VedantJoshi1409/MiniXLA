@@ -1,8 +1,18 @@
-#include "graph.hpp"
-#include "loop.hpp"
-#include <bit>
-#include <cstdint>
-#include <sstream>
+module minixla;
+import :graph;
+import :loop;
+import <bit>;
+import <compare>;
+import <cstddef>;
+import <cstdint>;
+import <map>;
+import <memory>;
+import <optional>;
+import <sstream>;
+import <stdexcept>;
+import <string>;
+import <utility>;
+import <vector>;
 
 namespace minixla::detail {
 namespace {

@@ -1,7 +1,9 @@
-#pragma once
-
-#include <minixla/minixla.hpp>
-#include <minixla/loop_ir.hpp>
+module minixla:loop;
+import minixla;
+import <cstddef>;
+import <memory>;
+import <string>;
+import <vector>;
 
 namespace minixla::detail {
 

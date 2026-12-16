@@ -1,5 +1,6 @@
-#include "bindings.hpp"
-#include <stdexcept>
+module minixla;
+import <stdexcept>;
+import <string>;
 
 namespace minixla::detail {
 

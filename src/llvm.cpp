@@ -1,10 +1,15 @@
-#include <minixla/llvm.hpp>
-#include <minixla/loop_ir.hpp>
-#include <bit>
-#include <cstdint>
-#include <iomanip>
-#include <locale>
-#include <sstream>
+module minixla.llvm;
+import minixla;
+import <bit>;
+import <cstddef>;
+import <cstdint>;
+import <iomanip>;
+import <locale>;
+import <set>;
+import <sstream>;
+import <string>;
+import <utility>;
+import <vector>;
 
 namespace minixla {
 namespace {

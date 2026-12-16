@@ -1,6 +1,7 @@
-#include <minixla/minixla.hpp>
-#include <iostream>
-#include <stdexcept>
+import minixla;
+import <iostream>;
+import <stdexcept>;
+import <utility>;
 
 using namespace minixla;
 

@@ -1,6 +1,8 @@
-#include "invalid.hpp"
-#include <iostream>
-#include <stdexcept>
+import minixla;
+import invalid;
+import <iostream>;
+import <stdexcept>;
+import <string>;
 
 using namespace minixla;
 
@@ -53,12 +55,7 @@ int main() {
     rejects([] { invalid::dependency(true); }, "cycle or forward dependency at node 1");
     rejects([] { invalid::access(false); }, "out of bounds access to b0");
     rejects([] { invalid::access(true); }, "out of bounds access to b0");
-    detail::LoopIR ir;
-    ir.buffers.push_back({0, {1}, {}, {}, {"out"}});
-    ir.localCount = 1;
-    ir.root.emit(std::make_unique<Store>(0, Index{}, 0));
-    rejects([&] { ir.validate(); }, "undefined scalar t0");
-    ir.buffers.front().initializer = Tensor{1, 2};
-    rejects([&] { ir.validate(); }, "initializer shape mismatch");
+    rejects([] { invalid::local(false); }, "undefined scalar t0");
+    rejects([] { invalid::local(true); }, "initializer shape mismatch");
     std::cout << "Inspection checks passed\n";
 }

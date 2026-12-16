@@ -1,8 +1,9 @@
-#include <minixla/minixla.hpp>
-#include <cmath>
-#include <iostream>
-#include <limits>
-#include <stdexcept>
+import minixla;
+import <cmath>;
+import <iostream>;
+import <limits>;
+import <stdexcept>;
+import <string>;
 
 using namespace minixla;
 

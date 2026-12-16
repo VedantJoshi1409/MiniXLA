@@ -1,8 +1,11 @@
-#include "graph.hpp"
-#include <minixla/loop_ir.hpp>
-#include <iomanip>
-#include <limits>
-#include <sstream>
+module minixla;
+import :graph;
+import <cstddef>;
+import <iomanip>;
+import <limits>;
+import <ostream>;
+import <sstream>;
+import <string>;
 
 namespace minixla {
 namespace {

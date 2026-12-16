@@ -1,5 +1,8 @@
-#include "check.hpp"
-#include "../tests/invalid.hpp"
+module demo;
+import minixla;
+import examples;
+import invalid;
+import <string>;
 
 namespace demo {
 namespace {

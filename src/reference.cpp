@@ -1,8 +1,11 @@
-#include "bindings.hpp"
-#include "graph.hpp"
-#include <algorithm>
-#include <cmath>
-#include <numeric>
+module minixla;
+import :graph;
+import <algorithm>;
+import <cmath>;
+import <cstddef>;
+import <numeric>;
+import <utility>;
+import <vector>;
 
 namespace minixla {
 namespace detail {

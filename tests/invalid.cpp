@@ -1,12 +1,16 @@
-#pragma once
-
-#include "../src/graph.hpp"
-#include "../src/loop.hpp"
+module minixla;
+import :graph;
+import :loop;
+import invalid;
+import <memory>;
+import <optional>;
+import <utility>;
 
 namespace invalid {
+extern "C++" {
 
 // the public builder cannot construct these cases
-inline void dependency(bool cycle) {
+void dependency(bool cycle) {
     using namespace minixla::detail;
     GraphData graph;
     auto x = graph.append(std::make_unique<Input>("x", minixla::TensorSpec{3}), {});
@@ -16,7 +20,7 @@ inline void dependency(bool cycle) {
     graph.verify();
 }
 
-inline void access(bool store) {
+void access(bool store) {
     using namespace minixla;
     detail::LoweringContext ctx;
     auto buffer = ctx.declareBuffer({3});
@@ -34,4 +38,15 @@ inline void access(bool store) {
     ctx.finish();
 }
 
+void local(bool badInitializer) {
+    using namespace minixla;
+    detail::LoopIR ir;
+    ir.buffers.push_back({0, {1}, {}, {}, {"out"}});
+    ir.localCount = 1;
+    ir.root.emit(std::make_unique<Store>(0, Index{}, 0));
+    if (badInitializer) ir.buffers.front().initializer = Tensor{1, 2};
+    ir.validate();
+}
+
+}
 } // namespace invalid

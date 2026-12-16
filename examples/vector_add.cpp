@@ -1,6 +1,7 @@
-#include <minixla/minixla.hpp>
-#include <exception>
-#include <iostream>
+import minixla;
+import <cstddef>;
+import <exception>;
+import <iostream>;
 
 namespace {
 

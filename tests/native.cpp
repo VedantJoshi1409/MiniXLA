@@ -1,10 +1,15 @@
-#include "../examples/run.hpp"
-#include <minixla/llvm.hpp>
-#include <algorithm>
-#include <cmath>
-#include <limits>
-#include <stdexcept>
-#include <string_view>
+import minixla;
+import examples;
+import minixla.llvm;
+import <algorithm>;
+import <cmath>;
+import <cstddef>;
+import <exception>;
+import <iostream>;
+import <limits>;
+import <stdexcept>;
+import <string_view>;
+import <vector>;
 
 extern "C" void minixla_run(float** buffers);
 

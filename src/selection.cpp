@@ -1,7 +1,12 @@
-#include "graph.hpp"
-#include "loop.hpp"
-#include <algorithm>
-#include <limits>
+module minixla;
+import :graph;
+import :loop;
+import <algorithm>;
+import <cstddef>;
+import <limits>;
+import <memory>;
+import <optional>;
+import <utility>;
 
 namespace minixla::detail {
 namespace {

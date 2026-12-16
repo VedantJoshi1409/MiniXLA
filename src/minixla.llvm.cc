@@ -1,9 +1,10 @@
-#pragma once
+export module minixla.llvm;
+import minixla;
+import <optional>;
+import <string>;
+import <vector>;
 
-#include "minixla.hpp"
-#include <optional>
-
-namespace minixla {
+export namespace minixla {
 
 struct LLVMBuffer {
     TensorSpec spec;

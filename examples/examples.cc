@@ -1,21 +1,25 @@
-#pragma once
-
-#include <minixla/minixla.hpp>
+export module examples;
+import minixla;
+import <cstddef>;
+import <iostream>;
+import <sstream>;
+import <string>;
+import <vector>;
 
 namespace examples {
 using namespace minixla;
 
-struct Fixture {
+export struct Fixture {
     Bindings inputs;
     Results expected;
 };
 
-struct Example {
+export struct Example {
     Graph graph;
     std::vector<Fixture> runs;
 };
 
-inline Example arithmetic() {
+export inline Example arithmetic() {
     GraphBuilder b;
     auto x = b.input("x", {3});
     auto two = b.constant(Tensor({}, {2}));
@@ -25,7 +29,7 @@ inline Example arithmetic() {
     return {b.build({{"y", y}}), {run}};
 }
 
-inline Example bias() {
+export inline Example bias() {
     GraphBuilder b;
     auto x = b.input("X", {2, 3});
     auto w = b.constant(Tensor({3, 2}, {7, 8, 9, 10, 11, 12}));
@@ -36,7 +40,7 @@ inline Example bias() {
     return {b.build({{"Y", y}}), {run}};
 }
 
-inline Example branched() {
+export inline Example branched() {
     GraphBuilder b;
     auto x = b.input("x", {3});
     auto two = b.constant(Tensor({}, {2}));
@@ -52,7 +56,7 @@ inline Example branched() {
     return {b.build({{"first", first}, {"second", second}, {"square", square}}), {run}};
 }
 
-inline Example network() {
+export inline Example network() {
     GraphBuilder b;
     auto x = b.input("X", {1, 2});
     auto w1 = b.constant(Tensor({2, 3}, {1, 0, 2, 0, 1, -1}));
@@ -68,7 +72,7 @@ inline Example network() {
     return {b.build({{"H", h}, {"Y", y}}), {first, second}};
 }
 
-inline Example retrieval(bool returnMatrix = false) {
+export inline Example retrieval(bool returnMatrix = false) {
     GraphBuilder b;
     auto queries = b.input("queries", {2, 2});
     auto candidates = b.input("candidates", {2, 5});
@@ -88,6 +92,38 @@ inline Example retrieval(bool returnMatrix = false) {
         second.expected.emplace("matrix", Tensor({2, 5}, {-3, -5, -1, -3, -3, 2, 0, 3, 5, 2}));
     }
     return {b.build(outputs), {first, second}};
+}
+
+export inline std::string describe(const Results& outputs) {
+    std::ostringstream text;
+    for (const auto& [name, tensor] : outputs) {
+        if (name != outputs.begin()->first) text << ' ';
+        text << name << "=[";
+        for (std::size_t i = 0; i < tensor.size(); ++i) {
+            if (i) text << ", ";
+            text << tensor[i];
+        }
+        text << ']';
+    }
+    return text.str();
+}
+
+export inline int run(const Example& example, CompileOptions options = {}) {
+    auto program = Compiler{}.compile(example.graph, options);
+    for (const auto& fixture : example.runs) {
+        auto reference = ReferenceInterpreter{}.evaluate(example.graph, fixture.inputs);
+        auto actual = program.run(fixture.inputs);
+        std::cout << "Inputs     " << describe(fixture.inputs)
+                  << "\nExpected   " << describe(fixture.expected)
+                  << "\nReference  " << describe(reference)
+                  << "\nCompiled   " << describe(actual.outputs) << '\n';
+        if (reference != fixture.expected || actual.outputs != reference) {
+            std::cerr << "FAIL\n";
+            return 1;
+        }
+    }
+    std::cout << "PASS\n";
+    return 0;
 }
 
 } // namespace examples

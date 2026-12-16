@@ -1,4 +1,4 @@
-#include "run.hpp"
+import examples;
 
 int main() {
     return examples::run(examples::retrieval(), {.fuseMatmulTopK = true, .blockSize = 2});

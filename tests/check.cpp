@@ -1,8 +1,8 @@
-#include <minixla/minixla.hpp>
-#include <minixla/loop_ir.hpp>
-#include <stdexcept>
-#include <iostream>
-#include <utility>
+import minixla;
+import <iostream>;
+import <stdexcept>;
+import <string>;
+import <utility>;
 
 using namespace minixla;
 
