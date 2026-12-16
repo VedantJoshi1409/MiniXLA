@@ -1,5 +1,5 @@
 export module minixla.tensor;
-import <array>;
+export import <array>;
 import <compare>;
 import <cstddef>;
 export import <initializer_list>;

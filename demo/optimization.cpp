@@ -5,6 +5,7 @@ import <cstddef>;
 import <string>;
 
 namespace demo {
+using namespace minixla;
 namespace {
 
 Example dead(int n) {

@@ -1,9 +1,12 @@
-CXXFLAGS ?= -O2
+ifneq ($(shell uname -s),Darwin)
+CXX := g++-15.2.0
+endif
+
 CLANG ?= clang
-FLAGS = -std=c++20 -Wall -Wextra -Wpedantic
+FLAGS = -std=c++20
 compile = $(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLAGS)
 library := build/libminixla.a
-modules := minixla.tensor minixla-ir minixla minixla-graph minixla-loop minixla.llvm
+modules := minixla.tensor minixla minixla-graph minixla-loop minixla.llvm
 objects := $(patsubst src/%.cpp,build/%.o,$(wildcard src/*.cpp))
 clients := $(patsubst examples/%.cpp,build/%,$(wildcard examples/*.cpp))
 tests := build/check build/passes build/core build/inspection build/ranking build/fusion
@@ -24,7 +27,8 @@ headers := $(sort $(call imports,$(sources)))
 interfaces := $(modules) examples demo invalid
 ifneq ($(findstring clang,$(shell $(CXX) --version)),)
 bmi := pcm
-FLAGS += -fcxx-modules -fprebuilt-module-path=build -Wno-experimental-header-units
+CXXFLAGS ?= -O2
+FLAGS += -Wall -Wextra -Wpedantic -fcxx-modules -fprebuilt-module-path=build -Wno-experimental-header-units
 header_units := $(addsuffix .pcm,$(addprefix build/headers/,$(headers)))
 header_flags = $(foreach h,$(call imports,$<),-fmodule-file=build/headers/$(h).pcm)
 interface = $(compile) $(header_flags) -x c++-module --precompile $< -o $@
@@ -39,12 +43,16 @@ else
 # GCC writes the module cache in its working directory
 bmi := o
 FLAGS += -fmodules-ts
+# GCC 15 crashes instantiating basic_ostream in these clients
+eager_clients := build/demo_main.o build/matrix_bias.o build/network.o \
+                 build/optimized_graph.o build/vector_arithmetic.o $(test_objects) build/native.o
+FLAGS += $(if $(filter $(eager_clients),$@),-fno-module-lazy)
 header_units := $(addprefix build/headers/,$(headers))
-interface = cd build && $(compile) -x c++ -c ../$< -o $(@F)
+interface = cd build && $(compile) -Wall -g -x c++ -c ../$< -o $(@F)
 implementation = $(interface)
 
 build/headers/%: | build/headers
-	cd build && $(compile) -x c++-system-header -c $*
+	cd build && $(compile) -c -x c++-system-header $*
 	touch $@
 endif
 
@@ -62,8 +70,7 @@ build/demo.$(bmi): demo/check.cc $(examples)
 $(diagnostics): tests/invalid.cc
 	$(interface)
 
-build/minixla-ir.$(bmi): build/minixla.tensor.$(bmi)
-$(core): build/minixla-ir.$(bmi)
+$(core): build/minixla.tensor.$(bmi)
 $(llvm) build/minixla-graph.$(bmi) build/minixla-loop.$(bmi): $(core)
 
 $(objects): build/%.o: src/%.cpp

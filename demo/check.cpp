@@ -8,6 +8,7 @@ import <stdexcept>;
 import <string>;
 
 namespace demo {
+using namespace minixla;
 
 Observation Check::run(const Example& example, CompileOptions passes, bool showData) {
     Observation result;

@@ -5,6 +5,7 @@ import invalid;
 import <string>;
 
 namespace demo {
+using namespace minixla;
 namespace {
 
 Example sum() {

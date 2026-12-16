@@ -12,6 +12,8 @@ import <vector>;
 
 namespace minixla::detail {
 
+struct ValueId;
+struct LoopIR;
 class LoweringContext;
 using Buffers = std::vector<std::size_t>;
 

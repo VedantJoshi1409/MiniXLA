@@ -19,7 +19,7 @@ export struct Example {
     std::vector<Fixture> runs;
 };
 
-export inline Example arithmetic() {
+export Example arithmetic() {
     GraphBuilder b;
     auto x = b.input("x", {3});
     auto two = b.constant(Tensor({}, {2}));
@@ -29,7 +29,7 @@ export inline Example arithmetic() {
     return {b.build({{"y", y}}), {run}};
 }
 
-export inline Example bias() {
+export Example bias() {
     GraphBuilder b;
     auto x = b.input("X", {2, 3});
     auto w = b.constant(Tensor({3, 2}, {7, 8, 9, 10, 11, 12}));
@@ -40,7 +40,7 @@ export inline Example bias() {
     return {b.build({{"Y", y}}), {run}};
 }
 
-export inline Example branched() {
+export Example branched() {
     GraphBuilder b;
     auto x = b.input("x", {3});
     auto two = b.constant(Tensor({}, {2}));
@@ -56,7 +56,7 @@ export inline Example branched() {
     return {b.build({{"first", first}, {"second", second}, {"square", square}}), {run}};
 }
 
-export inline Example network() {
+export Example network() {
     GraphBuilder b;
     auto x = b.input("X", {1, 2});
     auto w1 = b.constant(Tensor({2, 3}, {1, 0, 2, 0, 1, -1}));
@@ -72,7 +72,7 @@ export inline Example network() {
     return {b.build({{"H", h}, {"Y", y}}), {first, second}};
 }
 
-export inline Example retrieval(bool returnMatrix = false) {
+export Example retrieval(bool returnMatrix = false) {
     GraphBuilder b;
     auto queries = b.input("queries", {2, 2});
     auto candidates = b.input("candidates", {2, 5});
@@ -94,7 +94,7 @@ export inline Example retrieval(bool returnMatrix = false) {
     return {b.build(outputs), {first, second}};
 }
 
-export inline std::string describe(const Results& outputs) {
+export std::string describe(const Results& outputs) {
     std::ostringstream text;
     for (const auto& [name, tensor] : outputs) {
         if (name != outputs.begin()->first) text << ' ';
@@ -108,7 +108,7 @@ export inline std::string describe(const Results& outputs) {
     return text.str();
 }
 
-export inline int run(const Example& example, CompileOptions options = {}) {
+export int run(const Example& example, CompileOptions options = {}) {
     auto program = Compiler{}.compile(example.graph, options);
     for (const auto& fixture : example.runs) {
         auto reference = ReferenceInterpreter{}.evaluate(example.graph, fixture.inputs);

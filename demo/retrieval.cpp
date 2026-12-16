@@ -8,6 +8,7 @@ import <string>;
 import <utility>;
 
 namespace demo {
+using namespace minixla;
 namespace {
 
 Example scale(std::size_t columns) {
