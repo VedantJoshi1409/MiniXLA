@@ -100,10 +100,7 @@ int run(const Options& options) {
         Check check{options};
         std::string title{titles[n - 1]};
         try {
-            if (n <= 31) core(n, check);
-            else if (n <= 41) optimization(n, check);
-            else if (n <= 47) clients(n, check, options.passes);
-            else retrieval(n, check, options);
+            evaluate(n, check, options);
             if (check.show(n, title)) ++passed;
         } catch (const std::exception& error) {
             std::cerr << n << " FAIL " << title << " | " << error.what() << '\n';
@@ -116,6 +113,11 @@ int run(const Options& options) {
 } // namespace demo
 
 int main(int argc, char** argv) try {
+    if (argc >= 2 && std::string_view{argv[1]} == "--present") {
+        if (argc == 2) return demo::present(true);
+        if (argc == 3 && std::string_view{argv[2]} == "--no-pause") return demo::present(false);
+        throw std::invalid_argument("expected --present [--no-pause]");
+    }
     if (argc == 2 && std::string_view{argv[1]} == "--help") {
         demo::usage();
         return 0;

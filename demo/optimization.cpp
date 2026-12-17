@@ -70,7 +70,9 @@ void optimization(int n, Check& check) {
         check.contains(pass.graphIR, "output \"b\" = %3");
         check.expect("6 stores", std::to_string(result.counters.stores) + " stores");
     } else if (n <= 37) {
-        auto result = check.run(n == 37 ? distinct() : duplicate(), {false, true, false});
+        auto example = n == 37 ? distinct() : duplicate();
+        auto result = check.run(example, {false, true, false});
+        if (n == 36 && check.recording()) check.run(example);
         const auto& pass = result.report.passes.at(0);
         changes(check, pass, n == 37 ? 0 : 1);
         if (n == 36) {
@@ -93,7 +95,9 @@ void optimization(int n, Check& check) {
         check.expect(n == 40 ? "2 stores" : "0 stores",
                      std::to_string(result.counters.stores) + " stores");
     } else {
-        auto result = check.run(examples::branched(), {});
+        auto example = examples::branched();
+        auto result = check.run(example, {});
+        if (check.recording()) check.run(example);
         const auto& passes = result.report.passes;
         changes(check, passes.at(0), 1);
         changes(check, passes.at(1), 2);

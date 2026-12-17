@@ -44,8 +44,9 @@ else
 bmi := o
 FLAGS += -fmodules-ts
 # GCC 15 crashes instantiating basic_ostream in these clients
-eager_clients := build/demo_main.o build/matrix_bias.o build/network.o \
-                 build/optimized_graph.o build/vector_arithmetic.o $(test_objects) build/native.o
+eager_clients := build/demo_main.o build/demo_present.o build/demo_screens.o \
+                 build/matrix_bias.o build/network.o build/optimized_graph.o \
+                 build/vector_arithmetic.o $(test_objects) build/native.o
 FLAGS += $(if $(filter $(eager_clients),$@),-fno-module-lazy)
 header_units := $(addprefix build/headers/,$(headers))
 interface = cd build && $(compile) -Wall -g -x c++ -c ../$< -o $(@F)
@@ -96,7 +97,7 @@ build/demo_check.o: $(llvm)
 build/demo_core.o: $(diagnostics)
 build/diagnostics.o: tests/invalid.cpp $(diagnostics)
 	$(implementation)
-build/demo: $(demo_objects) build/demo.o build/examples.o $(fixtures) $(library)
+build/demo: $(demo_objects) build/demo.o build/examples.o $(fixtures) $(library) | build/vector_add
 
 $(test_objects): build/test_%.o: tests/%.cpp $(core)
 	$(implementation)

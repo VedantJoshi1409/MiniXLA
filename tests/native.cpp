@@ -54,7 +54,7 @@ bool matches(const Results& actual, const Results& expected) {
     return true;
 }
 
-void compare(const examples::Example& example, CompileOptions options) {
+void compare(const examples::Example& example, CompileOptions options, bool present) {
     auto program = Compiler{}.compile(example.graph, options);
     auto layout = emitLLVM(program).buffers;
     std::vector<std::vector<float>> storage;
@@ -63,7 +63,10 @@ void compare(const examples::Example& example, CompileOptions options) {
         storage.emplace_back(slot.spec.count(), -999);
         addresses.push_back(storage.back().data());
     }
+    std::vector<Results> samples;
+    int call = 0;
     for (const auto& fixture : example.runs) {
+        ++call;
         for (std::size_t i = 0; i < layout.size(); ++i) {
             if (layout[i].inputName) {
                 const auto& input = fixture.inputs.at(*layout[i].inputName);
@@ -79,22 +82,35 @@ void compare(const examples::Example& example, CompileOptions options) {
         }
         auto reference = ReferenceInterpreter{}.evaluate(example.graph, fixture.inputs);
         auto interpreted = program.run(fixture.inputs);
-        std::cout << "Expected   " << examples::describe(fixture.expected)
-                  << "\nReference  " << examples::describe(reference)
-                  << "\nLowered    " << examples::describe(interpreted.outputs)
-                  << "\nNative     " << examples::describe(native) << '\n';
-        if (!matches(native, fixture.expected) || !matches(native, reference) ||
-            !matches(native, interpreted.outputs))
-            throw std::runtime_error("native comparison failed");
+        bool passed = matches(native, fixture.expected) && matches(native, reference) &&
+                      matches(native, interpreted.outputs);
+        if (!present || !passed) {
+            if (present) std::cout << "Native call " << call << '\n';
+            std::cout << "Expected   " << examples::describe(fixture.expected)
+                      << "\nReference  " << examples::describe(reference)
+                      << "\nLowered    " << examples::describe(interpreted.outputs)
+                      << "\nNative     " << examples::describe(native) << '\n';
+        }
+        if (!passed) throw std::runtime_error("native comparison failed");
+        if (present && call <= 2) samples.push_back(native);
+    }
+    // publish the two finite calls only after all native assertions have passed
+    for (const auto& sample : samples) {
+        for (const auto& [name, tensor] : sample) {
+            std::cout << name << ' ' << tensor.spec().describe();
+            for (float value : tensor.values()) std::cout << ' ' << value;
+            std::cout << '\n';
+        }
     }
 }
 } // namespace
 
 int main(int argc, char** argv) try {
-    if (argc != 2) throw std::invalid_argument("expected a native fixture");
+    const bool present = argc == 3 && std::string_view{argv[2]} == "--present";
+    if (!present && argc != 2) throw std::invalid_argument("expected a native fixture");
     const std::string_view name{argv[1]};
-    compare(selectExample(name), {.fuseMatmulTopK = name == "49" || name == "51", .blockSize = 2});
-    std::cout << "LLVM " << argv[1] << " passed\n";
+    compare(selectExample(name), {.fuseMatmulTopK = name == "49" || name == "51", .blockSize = 2}, present);
+    if (!present) std::cout << "LLVM " << argv[1] << " passed\n";
     return 0;
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
